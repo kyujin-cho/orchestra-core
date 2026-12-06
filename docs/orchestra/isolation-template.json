@@ -14,12 +14,21 @@
         "tag": "ts-dns",
         "endpoint": "ts",
         "accept_default_resolvers": false
+      },
+      {
+        "type": "netbird",
+        "tag": "nb-dns",
+        "endpoint": "nb"
       }
     ],
     "rules": [
       {
         "inbound": ["ts", "nb", "wg"],
         "action": "reject"
+      },
+      {
+        "preferred_by": ["nb-dns"],
+        "server": "nb-dns"
       },
       {
         "preferred_by": ["ts-dns"],

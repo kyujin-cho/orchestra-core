@@ -493,13 +493,6 @@ func newIsolationHarness(t *testing.T, variant harnessVariant) *isolationHarness
 		require.Len(t, filtered, len(routeRules)-1)
 		routeRules = filtered
 	}
-	// Test-only: a company zone served by a netbird DNS server, so a
-	// cross-overlay query has an nb-dns to leak to (the netbird DNS server
-	// type itself is orchestra#15).
-	nbDNSRule, err := json.UnmarshalExtendedContext[option.DNSRule](ctx, []byte(`{"domain_suffix": ["company.example"], "action": "route", "server": "nb-dns"}`))
-	require.NoError(t, err)
-	dnsRules = append(append([]option.DNSRule(nil), dnsRules...), nbDNSRule)
-
 	flowNetworks := []string{N.NetworkTCP, N.NetworkUDP, N.NetworkICMP}
 	options := option.Options{
 		Log: &option.LogOptions{Level: "warn"},
@@ -507,6 +500,8 @@ func newIsolationHarness(t *testing.T, variant harnessVariant) *isolationHarness
 			Servers: []option.DNSServerOptions{
 				{Type: fakeDNSType, Tag: "local", Options: &fakeDNSOptions{}},
 				{Type: fakeDNSType, Tag: "ts-dns", Options: &fakeDNSOptions{Suffixes: []string{".ts.net."}}},
+				// The real netbird DNS server needs a connected endpoint; the
+				// fake prefers the company zone the way it would after a sync.
 				{Type: fakeDNSType, Tag: "nb-dns", Options: &fakeDNSOptions{Suffixes: []string{".company.example."}}},
 			},
 			Rules: dnsRules,
@@ -593,6 +588,18 @@ func TestIsolationTemplateRuleOrder(t *testing.T) {
 	require.Equal(t, overlays, []string(dnsRule.DefaultOptions.Inbound))
 	require.Equal(t, C.RuleActionTypeReject, dnsRule.DefaultOptions.Action)
 	require.False(t, dnsRule.DefaultOptions.Invert)
+	// The NetBird DNS server comes right after the isolation rule.
+	require.GreaterOrEqual(t, len(template.DNS.Rules), 2)
+	require.Equal(t, []string{"nb-dns"}, []string(template.DNS.Rules[1].DefaultOptions.PreferredBy))
+	require.Equal(t, "nb-dns", template.DNS.Rules[1].DefaultOptions.RouteOptions.Server)
+	var nbDNS bool
+	for _, server := range template.DNS.Servers {
+		if server.Tag == "nb-dns" {
+			require.Equal(t, C.DNSTypeNetBird, server.Type)
+			nbDNS = true
+		}
+	}
+	require.True(t, nbDNS, "template has no netbird DNS server")
 
 	// The ICMP reject must be a plain reject: method reply does nothing for
 	// ICMP (PreMatch turns its nil error into Continue).

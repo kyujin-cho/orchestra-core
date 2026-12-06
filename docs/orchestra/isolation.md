@@ -17,7 +17,16 @@ Every endpoint ingress path sets `metadata.Inbound` to the endpoint tag: L4 conn
 | 4–6 | `{"preferred_by": ["nb"|"ts"|"wg"], "action": "route", "outbound": ...}` | Overlay routes, NetBird first (decision D10). |
 | final | `direct` | |
 
-`dns.rules[0]` is `{"inbound": ["ts", "nb", "wg"], "action": "reject"}`. DNS packet hijacks and Tailscale peer DNS queries go straight to the DNS router without passing `route.rules`, so this rule is needed as well. A rejected query is answered with REFUSED.
+`dns.rules`, in this order:
+
+| # | Rule | Why |
+|---|---|---|
+| 0 | `{"inbound": ["ts", "nb", "wg"], "action": "reject"}` | DNS packet hijacks and Tailscale peer DNS queries go straight to the DNS router without passing `route.rules`, so this rule is needed as well. A rejected query is answered with REFUSED. |
+| 1 | `{"preferred_by": ["nb-dns"], "server": "nb-dns"}` | NetBird names (peer zone, custom zones, match-domain nameserver groups, domain routes) go to the `netbird` DNS server. |
+| 2 | `{"preferred_by": ["ts-dns"], "action": "route", "server": "ts-dns"}` | MagicDNS names go to the `tailscale` DNS server. |
+| final | `local` | Everything else uses the phone's resolver. `nb-dns` must not be `final`: NetBird's resolver answers REFUSED for names it doesn't handle. |
+
+If `accept_default_resolvers` is ever turned on for `nb`, `preferred_by: ["nb-dns"]` matches every name; move the `ts-dns` rule above it (but still after rule 0).
 
 Both isolation rules must stay at **index 0**. A `hijack-dns` placed before route rule 0 would let a tailnet peer resolve company names through the NetBird DNS server, and a `preferred_by` or `ip_cidr` route placed before it would forward peer traffic into another overlay. `sniff` and `resolve` don't end the rule walk, but they would still run sniffing and DNS lookups for hostile traffic.
 
@@ -39,13 +48,13 @@ The Tailscale and WireGuard endpoints check, before calling `adapter.JudgeFlow`,
 ## Other template notes
 
 - All credentials are placeholders (an all-zero setup key and WireGuard keys). `sing-box check` passes on the file as is.
-- The NetBird DNS server (`nb-dns`) isn't in the template yet because its server type comes with orchestra#15. When it's added, keep `dns.rules[0]` first.
+- `nb-dns` is the `netbird` DNS server type (docs/configuration/dns/server/netbird.md), bound to the `nb` endpoint.
 - `route.default_domain_resolver` is set because the WireGuard peer address is a domain name.
 - `nb` runs with `block_inbound: true` and has no `state_path` option (its state stays in memory).
 
 ## Tests
 
-`protocol/netbird/isolation_test.go` loads the route and DNS rules from this template and runs them in a real box whose `ts`, `nb` and `wg` endpoints, `direct` outbound and DNS servers are fakes. The fakes inject traffic with `metadata.Inbound` set the way the real endpoints do, and record every dial, packet listener, L3 packet and DNS query they receive. The tests cover:
+`protocol/netbird/isolation_test.go` loads the route and DNS rules from this template and runs them in a real box whose `ts`, `nb` and `wg` endpoints, `direct` outbound and DNS servers are fakes. The real `netbird` DNS server needs a connected endpoint, so the fake `nb-dns` prefers the company zone the way the real one would after a network map sync. The fakes inject traffic with `metadata.Inbound` set the way the real endpoints do, and record every dial, packet listener, L3 packet and DNS query they receive. The tests cover:
 
 - L4 TCP and UDP, L3/PreMatch TCP, UDP and ICMP, and DNS (packet hijack, peer DNS query, UDP flow to port 53) for ts→nb, ts→wg, nb→ts, nb→wg, wg→ts and wg→nb. Nothing may reach any outbound or DNS server.
 - A control box without the two index-0 rules, where the same injections do reach the other overlay or a DNS server. This proves the tests can fail.
