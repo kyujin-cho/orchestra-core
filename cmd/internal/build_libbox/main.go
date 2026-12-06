@@ -84,7 +84,7 @@ func init() {
 	// features an embedded client does not need (see client/embed/BUILD_TAGS.md
 	// in the NetBird fork). Never add with_gvisor: NetBird already links
 	// gvisor.dev/gvisor, and with_gvisor would add sing-tun's second copy.
-	netbirdTags = append(netbirdTags, "with_netbird", "nb_omit_acme", "nb_omit_vnc", "nb_omit_ssh", "nb_omit_capture", "nb_omit_metrics", "nb_omit_tpm", "nb_omit_socks5", "nb_omit_rosenpass")
+	netbirdTags = append(netbirdTags, "with_netbird", "nb_omit_acme", "nb_omit_vnc", "nb_omit_ssh", "nb_omit_capture", "nb_omit_metrics", "nb_omit_tpm", "nb_omit_socks5", "nb_omit_rosenpass", "nb_omit_gopacket")
 	notMemcTags = append(notMemcTags, "with_low_memory")
 	debugTags = append(debugTags, "debug")
 }
