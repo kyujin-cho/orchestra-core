@@ -51,6 +51,9 @@ type NetBirdEndpointOptions struct {
 	OSVersion string `json:"os_version,omitempty"`
 	// AcceptDefaultResolvers lets the netbird DNS server answer every domain
 	// when management configures a primary nameserver group (decision D6).
+	// It lives here, not on the DNS server, because it is a policy of the
+	// NetBird connection: off by default, so only NetBird-scoped names go to
+	// NetBird's resolver.
 	AcceptDefaultResolvers bool `json:"accept_default_resolvers,omitempty"`
 	// ExitNode is the network ID of the NetBird exit node to use. Empty uses
 	// none (decision D5): exit nodes management auto-applies are deselected,
@@ -66,4 +69,13 @@ type NetBirdEndpointOptions struct {
 // are blocked, which is the default.
 func (o NetBirdEndpointOptions) BlockInboundEnabled() bool {
 	return o.BlockInbound == nil || *o.BlockInbound
+}
+
+// NetBirdDNSServerOptions configures the netbird DNS server, which forwards
+// queries to the in-memory resolver of the netbird endpoint named by Endpoint.
+// At most one netbird DNS server may use an endpoint. The route-all policy
+// for a primary nameserver group (decision D6) is the endpoint's
+// accept_default_resolvers, not a field of this server.
+type NetBirdDNSServerOptions struct {
+	Endpoint string `json:"endpoint,omitempty"`
 }

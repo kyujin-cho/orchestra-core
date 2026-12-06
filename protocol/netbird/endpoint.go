@@ -73,6 +73,14 @@ type Endpoint struct {
 
 	// routes holds the PreferredAddress / PreferredDomain sets (sync.go).
 	routes routeState
+	// connectGeneration changes every time the client comes up, so the DNS
+	// server drops connections to the resolver of an earlier session.
+	connectGeneration atomic.Uint64
+
+	// dnsTransport is the netbird DNS server bound to this endpoint, at
+	// most one (dns_transport.go).
+	dnsTransportAccess sync.Mutex
+	dnsTransport       *DNSTransport
 
 	networkAccess    sync.Mutex
 	defaultInterface string

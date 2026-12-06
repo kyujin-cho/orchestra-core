@@ -141,6 +141,7 @@ func DNSTransportRegistry() *dns.TransportRegistry {
 	registerTailscaleTransport(registry)
 	registerOpenConnectDNSTransport(registry)
 	registerOpenVPNDNSTransport(registry)
+	registerNetBirdDNSTransport(registry)
 
 	return registry
 }

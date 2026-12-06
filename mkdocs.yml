@@ -102,6 +102,7 @@ nav:
               - FakeIP: configuration/dns/server/fakeip.md
               - Tailscale: configuration/dns/server/tailscale.md
               - OpenConnect: configuration/dns/server/openconnect.md
+              - NetBird: configuration/dns/server/netbird.md
               - OpenVPN: configuration/dns/server/openvpn.md
               - Resolved: configuration/dns/server/resolved.md
           - DNS Rule: configuration/dns/rule.md
