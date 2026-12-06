@@ -954,6 +954,22 @@ func (t *Endpoint) PreferredAddress(metadata *adapter.InboundContext, address ne
 	return found && !peer.IsSelf && peer.Route.Bits() > 0
 }
 
+// LookupNodeAddress reports whether address is exactly the tailnet address of
+// a node (or an exact host route), unlike PreferredAddress, which also matches
+// addresses inside subnet routes; self reports this node's own address. The
+// netbird endpoint uses it to detect addresses both overlays claim.
+func (t *Endpoint) LookupNodeAddress(address netip.Addr) (found bool, self bool) {
+	if !t.started.Load() {
+		return false, false
+	}
+	address = address.Unmap()
+	peer, found := t.server.ExportLocalBackend().PeerForIP(address)
+	if !found || peer.Route.Bits() != address.BitLen() {
+		return false, false
+	}
+	return true, peer.IsSelf
+}
+
 func (t *Endpoint) Server() *tsnet.Server {
 	return t.server
 }

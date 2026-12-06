@@ -47,16 +47,20 @@ func RegisterEndpoint(registry *endpoint.Registry) {
 // with "netbird endpoint not connected" until it is up.
 type Endpoint struct {
 	endpoint.Adapter
-	ctx          context.Context
-	logger       log.ContextLogger
-	dnsRouter    adapter.DNSRouter
-	network      adapter.NetworkManager
-	configPath   string
-	embedOptions embed.Options
-	blockInbound bool
+	ctx       context.Context
+	logger    log.ContextLogger
+	dnsRouter adapter.DNSRouter
+	network   adapter.NetworkManager
+	// endpointManager finds the tailscale endpoints for collision
+	// detection (D10).
+	endpointManager adapter.EndpointManager
+	configPath      string
+	embedOptions    embed.Options
+	blockInbound    bool
 	// exitNode is the configured exit node network ID (decision D5). The
-	// network map sync (orchestra#11) applies it.
-	exitNode string
+	// network map sync (sync.go) applies it.
+	exitNode            string
+	disableClientRoutes bool
 	// acceptDefaultResolvers is read by the netbird DNS server (orchestra#15).
 	acceptDefaultResolvers bool
 
@@ -66,6 +70,9 @@ type Endpoint struct {
 	wake      chan struct{}
 	cancel    context.CancelFunc
 	loopDone  chan struct{}
+
+	// routes holds the PreferredAddress / PreferredDomain sets (sync.go).
+	routes routeState
 
 	networkAccess    sync.Mutex
 	defaultInterface string
@@ -114,10 +121,12 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 		logger:                 logger,
 		dnsRouter:              service.FromContext[adapter.DNSRouter](ctx),
 		network:                service.FromContext[adapter.NetworkManager](ctx),
+		endpointManager:        endpointManager,
 		configPath:             configPath,
 		embedOptions:           embedOptions(options, deviceName, configPath),
 		blockInbound:           options.BlockInboundEnabled(),
 		exitNode:               options.ExitNode,
+		disableClientRoutes:    options.DisableClientRoutes,
 		acceptDefaultResolvers: options.AcceptDefaultResolvers,
 		state:                  stateHolder{state: StateIdle},
 		wake:                   make(chan struct{}, 1),

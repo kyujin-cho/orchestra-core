@@ -53,8 +53,13 @@ type NetBirdEndpointOptions struct {
 	// when management configures a primary nameserver group (decision D6).
 	AcceptDefaultResolvers bool `json:"accept_default_resolvers,omitempty"`
 	// ExitNode is the network ID of the NetBird exit node to use. Empty uses
-	// none (decision D5).
+	// none (decision D5): exit nodes management auto-applies are deselected,
+	// and an exit node's default route only matches preferred_by when it is
+	// this one.
 	ExitNode string `json:"exit_node,omitempty"`
+	// DisableClientRoutes ignores the network routes management offers: only
+	// the overlay network matches preferred_by.
+	DisableClientRoutes bool `json:"disable_client_routes,omitempty"`
 }
 
 // BlockInboundEnabled reports whether inbound connections from NetBird peers

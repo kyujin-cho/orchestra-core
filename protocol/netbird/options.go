@@ -96,6 +96,7 @@ func embedOptions(options option.NetBirdEndpointOptions, deviceName string, conf
 		LogLevel:              logLevel,
 		ConfigPath:            configPath,
 		DisableIPv6:           options.DisableIPv6,
+		DisableClientRoutes:   options.DisableClientRoutes,
 		BlockInbound:          options.BlockInboundEnabled(),
 		LazyConnectionEnabled: options.LazyConnection,
 	}
