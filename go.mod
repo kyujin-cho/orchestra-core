@@ -287,7 +287,7 @@ require (
 // nb_omit_acme is required: without it NetBird's encryption package imports
 // github.com/libdns/route53 v1.5.0, which does not compile against the
 // libdns/libdns v1 API sing-box uses.
-replace github.com/netbirdio/netbird => github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206173702-d9dbc451c159
+replace github.com/netbirdio/netbird => github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206181804-b959644a1adb
 
 // Needed for `go mod tidy`, and for with_netbird builds without
 // nb_omit_rosenpass. Tidy loads packages for every build tag, so it reaches
