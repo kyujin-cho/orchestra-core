@@ -38,6 +38,10 @@ service StartedService {
   rpc TailscaleReauthenticate(TailscaleReauthenticateRequest) returns (google.protobuf.Empty) {}
   rpc GetTailscaleCertificate(TailscaleCertificateRequest) returns (TailscaleCertificate) {}
   rpc StartTailscaleSSHSession(stream TailscaleSSHClientMessage) returns (stream TailscaleSSHServerMessage) {}
+  rpc SubscribeNetBirdStatus(google.protobuf.Empty) returns (stream NetBirdStatusUpdate) {}
+  rpc SetNetBirdExitNode(SetNetBirdExitNodeRequest) returns (google.protobuf.Empty) {}
+  rpc NetBirdSubmitJWT(NetBirdSubmitJWTRequest) returns (google.protobuf.Empty) {}
+  rpc NetBirdLogout(NetBirdLogoutRequest) returns (google.protobuf.Empty) {}
   rpc SubscribeTaildropInbox(SubscribeTaildropInboxRequest) returns (stream TaildropInbox) {}
   rpc MarkTaildropInboxRead(MarkTaildropInboxReadRequest) returns (google.protobuf.Empty) {}
   rpc SendTaildropFiles(stream TaildropSendClientMessage) returns (stream TaildropSendServerMessage) {}
@@ -351,6 +355,41 @@ message TailscaleLogoutRequest {
 }
 
 message TailscaleReauthenticateRequest {
+  string endpointTag = 1;
+}
+
+message NetBirdStatusUpdate {
+  repeated NetBirdEndpointStatus endpoints = 1;
+}
+
+message NetBirdEndpointStatus {
+  string endpointTag = 1;
+  string state = 2;
+  string managementURL = 3;
+  string localIPv4 = 4;
+  string localIPv6 = 5;
+  string fqdn = 6;
+  int32 connectedPeers = 7;
+  int32 totalPeers = 8;
+  string selectedExitNode = 9;
+  repeated string availableExitNodes = 10;
+  // Unix milliseconds, 0 when management reported no session deadline.
+  int64 sessionExpiresAt = 11;
+  string collisionWarning = 12;
+  string lastError = 13;
+}
+
+message SetNetBirdExitNodeRequest {
+  string endpointTag = 1;
+  string netID = 2;
+}
+
+message NetBirdSubmitJWTRequest {
+  string endpointTag = 1;
+  string jwtToken = 2;
+}
+
+message NetBirdLogoutRequest {
   string endpointTag = 1;
 }
 
