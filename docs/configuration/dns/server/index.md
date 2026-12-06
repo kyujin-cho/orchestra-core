@@ -47,6 +47,7 @@ The type of the DNS server.
 | `fakeip`        | [Fake IP](./fakeip/)      |
 | `tailscale`     | [Tailscale](./tailscale/) |
 | `openconnect`   | [OpenConnect](./openconnect/) |
+| `netbird`       | [NetBird](./netbird/) |
 | `openvpn`       | [OpenVPN](./openvpn/)         |
 | `resolved`      | [Resolved](./resolved/)   |
 

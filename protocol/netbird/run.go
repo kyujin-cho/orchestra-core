@@ -121,12 +121,13 @@ func (e *Endpoint) serve(ctx context.Context, client *embed.Client) (needsLogin 
 	updates, unsubscribe := client.SubscribeStatus()
 	defer unsubscribe()
 	localState := client.CachedStatus().LocalPeerState
+	e.connectGeneration.Add(1)
 	e.setState(StateConnected, nil)
 	e.connected.Store(true)
 	defer e.connected.Store(false)
 	e.logger.Info("netbird connected, address: ", localState.IP, ", name: ", localState.FQDN)
-	// The network map sync follows every status tick (sync.go). The DNS
-	// server (orchestra#15) starts from here too. A new client starts from
+	// The network map sync follows every status tick (sync.go); the DNS
+	// server reads the published snapshot. A new client starts from
 	// revision zero, so a restarted client always republishes its sets.
 	e.routes.revision = 0
 	for {

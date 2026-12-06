@@ -12,11 +12,22 @@
 //	                 it and the echo peer in a group and have the echo peer
 //	                 route routesSubnet (NetID routesSubnetID) and serve as
 //	                 an auto-applied exit node (NetID routesExitID) for it
+//	NBH_DNS          when set, the echo peer serves DNS for matchDomain on
+//	                 its overlay address, and once the next peer registers
+//	                 (in the same group as with NBH_ROUTES) the account gets
+//	                 routing peer DNS resolution, a custom zone zoneDomain
+//	                 with an A record, a match-domain nameserver group for
+//	                 matchDomain pointing at the echo peer, and a domain
+//	                 route for routedName (NetID routedID) via the echo peer,
+//	                 which answers it with routedAddress on the DNS forwarder
+//	                 ports in place of NetBird's forwarder.
 //
 // Output (stdout): "MGMT <url>" as soon as the port is known, then
-// "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, and
-// with NBH_ROUTES "ROUTES <subnet> <subnet-netid> <exit-netid>" once the
-// routes exist. It runs until stdin is closed.
+// "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, with
+// NBH_ROUTES "ROUTES <subnet> <subnet-netid> <exit-netid>" once the routes
+// exist, and with NBH_DNS "DNS <zone-name> <zone-ip> <match-name> <match-ip>
+// <routed-name> <routed-ip> <routed-netid>" once the DNS setup exists. It
+// runs until stdin is closed.
 //
 // TestRecordFixtures (record_test.go) records the SyncResponse fixtures in
 // ../fixtures instead; see ../fixtures/README.md.
@@ -40,12 +51,19 @@ import (
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"google.golang.org/grpc"
 
+	"github.com/miekg/dns"
+
 	"github.com/netbirdio/netbird/client/embed"
+	nbdns "github.com/netbirdio/netbird/dns"
 	"github.com/netbirdio/netbird/management/internals/controllers/network_map/controller"
 	"github.com/netbirdio/netbird/management/internals/controllers/network_map/update_channel"
 	"github.com/netbirdio/netbird/management/internals/controllers/peerliveness/peerlivenesstest"
 	"github.com/netbirdio/netbird/management/internals/modules/peers"
 	"github.com/netbirdio/netbird/management/internals/modules/peers/ephemeral/manager"
+	"github.com/netbirdio/netbird/management/internals/modules/zones"
+	zonesmanager "github.com/netbirdio/netbird/management/internals/modules/zones/manager"
+	"github.com/netbirdio/netbird/management/internals/modules/zones/records"
+	recordsmanager "github.com/netbirdio/netbird/management/internals/modules/zones/records/manager"
 	"github.com/netbirdio/netbird/management/internals/server/config"
 	nbgrpc "github.com/netbirdio/netbird/management/internals/shared/grpc"
 	mgmt "github.com/netbirdio/netbird/management/server"
@@ -60,6 +78,7 @@ import (
 	"github.com/netbirdio/netbird/management/server/telemetry"
 	"github.com/netbirdio/netbird/management/server/types"
 	"github.com/netbirdio/netbird/route"
+	"github.com/netbirdio/netbird/shared/management/domain"
 	mgmtProto "github.com/netbirdio/netbird/shared/management/proto"
 	sigProto "github.com/netbirdio/netbird/shared/signal/proto"
 	sig "github.com/netbirdio/netbird/signal/server"
@@ -83,6 +102,20 @@ const (
 	echoUDPPort = 7778
 )
 
+// NBH_DNS names and addresses. None of the addresses is routed: each one
+// only matches the client's preferred addresses through the DNS server.
+const (
+	zoneDomain    = "zone.test"
+	zoneName      = "web.zone.test"
+	zoneAddress   = "10.97.0.30"
+	matchDomain   = "match.test"
+	matchName     = "svc.match.test"
+	matchAddress  = "10.97.0.20"
+	routedName    = "app.routed.test"
+	routedAddress = "10.98.0.40"
+	routedID      = "sb-domain"
+)
+
 func TestServe(t *testing.T) {
 	storeSQL := os.Getenv("NBH_STORE_SQL")
 	require.NotEmpty(t, storeSQL, "NBH_STORE_SQL is required")
@@ -94,6 +127,7 @@ func TestServe(t *testing.T) {
 	}
 
 	signalAddr := startSignal(t)
+	withDNS := os.Getenv("NBH_DNS") != ""
 
 	mgmtAddr := "127.0.0.1:" + os.Getenv("NBH_MGMT_PORT")
 	if os.Getenv("NBH_MGMT_PORT") == "" {
@@ -106,8 +140,17 @@ func TestServe(t *testing.T) {
 	if delay > 0 {
 		time.Sleep(delay)
 	}
-	accountManager, _ := startManagement(t, signalAddr, mgmtAddr, storeSQL)
+	accountManager, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
 	fmt.Fprintln(os.Stderr, "harness: management listening on", mgmtAddr)
+	if withDNS {
+		// Domain routes go through NetBird's DNS interceptor only with
+		// routing peer DNS resolution. The settings manager mock (login)
+		// and the store (network map) both carry it.
+		settings, err := accountManager.Store.GetAccountSettings(context.Background(), store.LockingStrengthNone, testAccountID)
+		require.NoError(t, err)
+		settings.RoutingPeerDNSResolutionEnabled = true
+		require.NoError(t, accountManager.Store.SaveAccountSettings(context.Background(), testAccountID, settings))
+	}
 
 	wgPort := 0
 	client, err := embed.New(embed.Options{
@@ -116,7 +159,7 @@ func TestServe(t *testing.T) {
 		ManagementURL: "http://" + mgmtAddr,
 		WireguardPort: &wgPort,
 		BlockInbound:  false,
-		LogOutput:     io.Discard,
+		LogOutput:     echoLogOutput(withDNS),
 	})
 	require.NoError(t, err)
 	startCtx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -157,11 +200,25 @@ func TestServe(t *testing.T) {
 		}
 	}()
 
+	if withDNS {
+		// The match-domain nameserver, reachable only through the overlay.
+		serveDNS(t, client, 53, map[string]string{matchName: matchAddress})
+		// The embedded client cannot serve routes (client/embed sets
+		// DisableServerRoutes), so it runs no DNS forwarder for the domain
+		// route. Stand in for it on both forwarder ports (dns.ForwarderClientPort
+		// and dns.ForwarderServerPort): NetBird's DNS interceptor on the
+		// client sends the routed name to the routing peer's forwarder.
+		for _, port := range []uint16{nbdns.ForwarderClientPort, nbdns.ForwarderServerPort} {
+			serveDNS(t, client, port, map[string]string{routedName: routedAddress})
+		}
+	}
+
 	overlayIP := strings.Split(client.CachedStatus().LocalPeerState.IP, "/")[0]
 	fmt.Println("PEER", overlayIP, echoTCPPort, echoUDPPort)
 
-	if os.Getenv("NBH_ROUTES") != "" {
-		go createRoutes(accountManager, client)
+	withRoutes := os.Getenv("NBH_ROUTES") != ""
+	if withRoutes || withDNS {
+		go setupAccount(accountManager, permissionsManager, client, overlayIP, withRoutes, withDNS)
 	}
 
 	_, _ = io.Copy(io.Discard, os.Stdin)
@@ -180,15 +237,19 @@ func startSignal(t *testing.T) string {
 	return lis.Addr().String()
 }
 
-// createRoutes waits for a peer other than the echo peer, then makes the echo
-// peer its routing peer for routesSubnet and its exit node. The exit node is
-// auto-applied (SkipAutoApply false), so a client that does not deselect it
-// ends up using it.
-func createRoutes(accountManager *mgmt.DefaultAccountManager, echo *embed.Client) {
+// setupAccount waits for a peer other than the echo peer, puts both in a
+// group with an allow-all policy, then creates the NBH_ROUTES routes and the
+// NBH_DNS configuration.
+func setupAccount(accountManager *mgmt.DefaultAccountManager, permissionsManager permissions.Manager, echo *embed.Client, echoIP string, withRoutes bool, withDNS bool) {
 	ctx := context.Background()
 	fail := func(step string, err error) {
-		fmt.Fprintln(os.Stderr, "harness: create routes:", step+":", err)
-		fmt.Println("ROUTES-FAILED", step)
+		fmt.Fprintln(os.Stderr, "harness: setup:", step+":", err)
+		if withRoutes {
+			fmt.Println("ROUTES-FAILED", step)
+		}
+		if withDNS {
+			fmt.Println("DNS-FAILED", step)
+		}
 	}
 	cfg, err := echo.GetConfig()
 	if err != nil {
@@ -244,19 +305,102 @@ func createRoutes(accountManager *mgmt.DefaultAccountManager, echo *embed.Client
 		fail("policy", err)
 		return
 	}
-	_, err = accountManager.CreateRoute(ctx, testAccountID, netip.MustParsePrefix(routesSubnet), route.IPv4Network, nil,
-		echoPeer.ID, nil, "subnet", routesSubnetID, true, 9999, []string{group.ID}, nil, true, testAdminID, false, false)
+	if withRoutes {
+		if step, err := createRoutes(ctx, accountManager, echoPeer.ID, group.ID); err != nil {
+			fail(step, err)
+			return
+		}
+		fmt.Println("ROUTES", routesSubnet, routesSubnetID, routesExitID)
+	}
+	if withDNS {
+		if step, err := createDNS(ctx, accountManager, permissionsManager, echoPeer.ID, echoIP, group.ID); err != nil {
+			fail(step, err)
+			return
+		}
+		fmt.Println("DNS", zoneName, zoneAddress, matchName, matchAddress, routedName, routedAddress, routedID)
+	}
+}
+
+// createRoutes makes the echo peer the routing peer for routesSubnet and an
+// exit node. The exit node is auto-applied (SkipAutoApply false), so a client
+// that does not deselect it ends up using it.
+func createRoutes(ctx context.Context, accountManager *mgmt.DefaultAccountManager, echoPeerID string, groupID string) (string, error) {
+	_, err := accountManager.CreateRoute(ctx, testAccountID, netip.MustParsePrefix(routesSubnet), route.IPv4Network, nil,
+		echoPeerID, nil, "subnet", routesSubnetID, true, 9999, []string{groupID}, nil, true, testAdminID, false, false)
 	if err != nil {
-		fail("subnet route", err)
-		return
+		return "subnet route", err
 	}
 	_, err = accountManager.CreateRoute(ctx, testAccountID, netip.MustParsePrefix("0.0.0.0/0"), route.IPv4Network, nil,
-		echoPeer.ID, nil, "exit node", routesExitID, true, 9999, []string{group.ID}, nil, true, testAdminID, false, false)
+		echoPeerID, nil, "exit node", routesExitID, true, 9999, []string{groupID}, nil, true, testAdminID, false, false)
 	if err != nil {
-		fail("exit route", err)
-		return
+		return "exit route", err
 	}
-	fmt.Println("ROUTES", routesSubnet, routesSubnetID, routesExitID)
+	return "", nil
+}
+
+// createDNS creates the custom zone, the match-domain nameserver group and
+// the domain route.
+func createDNS(ctx context.Context, accountManager *mgmt.DefaultAccountManager, permissionsManager permissions.Manager, echoPeerID string, echoIP string, groupID string) (string, error) {
+	zoneManager := zonesmanager.NewManager(accountManager.Store, accountManager, permissionsManager, "netbird.selfhosted")
+	zone, err := zoneManager.CreateZone(ctx, testAccountID, testAdminID, &zones.Zone{
+		Name: "sb-zone", Domain: zoneDomain, Enabled: true, DistributionGroups: []string{groupID},
+	})
+	if err != nil {
+		return "zone", err
+	}
+	recordManager := recordsmanager.NewManager(accountManager.Store, accountManager, permissionsManager)
+	_, err = recordManager.CreateRecord(ctx, testAccountID, testAdminID, zone.ID, &records.Record{
+		Name: zoneName, Type: records.RecordTypeA, Content: zoneAddress, TTL: 300,
+	})
+	if err != nil {
+		return "zone record", err
+	}
+	_, err = accountManager.CreateNameServerGroup(ctx, testAccountID, "sb-match", "match domain via the echo peer",
+		[]nbdns.NameServer{{IP: netip.MustParseAddr(echoIP), NSType: nbdns.UDPNameServerType, Port: 53}},
+		[]string{groupID}, false, []string{matchDomain}, true, testAdminID, false)
+	if err != nil {
+		return "nameserver group", err
+	}
+	_, err = accountManager.CreateRoute(ctx, testAccountID, netip.Prefix{}, route.DomainNetwork, domain.List{routedName},
+		echoPeerID, nil, "domain route", routedID, true, 9999, []string{groupID}, nil, true, testAdminID, false, false)
+	if err != nil {
+		return "domain route", err
+	}
+	return "", nil
+}
+
+// serveDNS serves staticDNS(records) on the echo peer's overlay UDP port.
+func serveDNS(t *testing.T, client *embed.Client, port uint16, records map[string]string) {
+	t.Helper()
+	packetConn, err := client.ListenUDP(":" + strconv.Itoa(int(port)))
+	require.NoError(t, err)
+	server := &dns.Server{PacketConn: packetConn, Handler: staticDNS(records)}
+	go func() { _ = server.ActivateAndServe() }()
+	t.Cleanup(func() {
+		_ = server.Shutdown()
+		_ = packetConn.Close()
+	})
+}
+
+// staticDNS answers A queries for the names in records and NXDOMAIN for the
+// rest.
+func staticDNS(records map[string]string) dns.Handler {
+	return dns.HandlerFunc(func(writer dns.ResponseWriter, request *dns.Msg) {
+		response := new(dns.Msg)
+		response.SetReply(request)
+		question := request.Question[0]
+		address, found := records[strings.TrimSuffix(strings.ToLower(question.Name), ".")]
+		switch {
+		case !found:
+			response.Rcode = dns.RcodeNameError
+		case question.Qtype == dns.TypeA:
+			response.Answer = append(response.Answer, &dns.A{
+				Hdr: dns.RR_Header{Name: question.Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60},
+				A:   net.ParseIP(address).To4(),
+			})
+		}
+		_ = writer.WriteMsg(response)
+	})
 }
 
 // startManagement mirrors startManagementWithManager in client/embed/embed_test.go.
@@ -296,7 +440,9 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	ctrl := gomock.NewController(t)
 	t.Cleanup(ctrl.Finish)
 	settingsMockManager := settings.NewMockManager(ctrl)
-	settingsMockManager.EXPECT().GetSettings(gomock.Any(), gomock.Any(), gomock.Any()).Return(&types.Settings{}, nil).AnyTimes()
+	// NBH_DNS: routing peer DNS resolution, see TestServe.
+	accountSettings := &types.Settings{RoutingPeerDNSResolutionEnabled: os.Getenv("NBH_DNS") != ""}
+	settingsMockManager.EXPECT().GetSettings(gomock.Any(), gomock.Any(), gomock.Any()).Return(accountSettings, nil).AnyTimes()
 	settingsMockManager.EXPECT().GetExtraSettings(gomock.Any(), gomock.Any()).Return(&types.ExtraSettings{}, nil).AnyTimes()
 	groupsManager := groups.NewManagerMock()
 
@@ -313,4 +459,13 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	go func() { _ = s.Serve(lis) }()
 	t.Cleanup(s.Stop)
 	return accountManager, permissionsManager
+}
+
+// echoLogOutput sends the echo peer's NetBird logs to stderr (the harness
+// log) for NBH_DNS, to debug the overlay DNS servers it runs.
+func echoLogOutput(withDNS bool) io.Writer {
+	if withDNS {
+		return os.Stderr
+	}
+	return io.Discard
 }

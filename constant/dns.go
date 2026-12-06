@@ -30,6 +30,7 @@ const (
 	DNSTypeTailscale   = "tailscale"
 	DNSTypeOpenConnect = "openconnect"
 	DNSTypeOpenVPN     = "openvpn"
+	DNSTypeNetBird     = "netbird"
 )
 
 const (

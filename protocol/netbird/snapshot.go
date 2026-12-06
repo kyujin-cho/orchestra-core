@@ -81,6 +81,9 @@ type routeSnapshot struct {
 	domains *domain.Matcher
 	// domainRoutes holds the selected domain routes by NetID.
 	domainRoutes map[string]domainRoute
+	// primaryNameserver reports a primary nameserver group with at least
+	// one nameserver: NetBird's resolver then answers every name (D6).
+	primaryNameserver bool
 	// hostAddresses holds this peer's overlay addresses (selfAddresses) and
 	// peerAddresses, for collision detection (D10).
 	hostAddresses []netip.Addr
@@ -99,6 +102,39 @@ func (s *routeSnapshot) matchDomain(name string) bool {
 	}
 	name = canonicalDomain(name)
 	return name != "" && s.domains.Match(name)
+}
+
+// domainRouteMatch is a selected domain route a name belongs to.
+type domainRouteMatch struct {
+	netID     string
+	keepRoute bool
+}
+
+// matchDomainRoutes returns the selected domain routes whose domains match
+// name the way NetBird's DNS interceptor matches them: an entry matches the
+// name exactly, "*.example.com" matches strict subdomains.
+func (s *routeSnapshot) matchDomainRoutes(name string) []domainRouteMatch {
+	if s == nil || len(s.domainRoutes) == 0 {
+		return nil
+	}
+	name = canonicalDomain(name)
+	if name == "" {
+		return nil
+	}
+	var matches []domainRouteMatch
+	for netID, route := range s.domainRoutes {
+		for _, entry := range route.domains {
+			exact, suffix, ok := routeDomainPattern(entry)
+			if !ok {
+				continue
+			}
+			if exact != "" && name == exact || suffix != "" && strings.HasSuffix(name, suffix) {
+				matches = append(matches, domainRouteMatch{netID: netID, keepRoute: route.keepRoute})
+				break
+			}
+		}
+	}
+	return matches
 }
 
 // buildSnapshot builds the PreferredAddress and PreferredDomain sets from a
@@ -176,6 +212,9 @@ func buildSnapshot(input snapshotInput) *routeSnapshot {
 		if group.GetPrimary() {
 			// The primary group answers "." (D6): that is the DNS server's
 			// concern (accept_default_resolvers), never a routing match.
+			if len(group.GetNameServers()) > 0 {
+				snapshot.primaryNameserver = true
+			}
 			continue
 		}
 		for _, name := range group.GetDomains() {
