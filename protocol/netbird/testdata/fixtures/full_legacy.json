@@ -1,0 +1,554 @@
+{
+  "netbirdConfig": {
+    "signal": {
+      "uri": "127.0.0.1:10000",
+      "protocol": "HTTP"
+    },
+    "relay": {
+      "urls": [
+        "127.0.0.1:1234"
+      ],
+      "tokenPayload": "REDACTED",
+      "tokenSignature": "REDACTED"
+    },
+    "metrics": {}
+  },
+  "peerConfig": {
+    "address": "100.64.10.5/16",
+    "sshConfig": {},
+    "fqdn": "phone.netbird.selfhosted",
+    "autoUpdate": {},
+    "addressV6": "/QASNFZ4AAAAAAAAAAAKBUA="
+  },
+  "NetworkMap": {
+    "Serial": "38",
+    "peerConfig": {
+      "address": "100.64.10.5/16",
+      "sshConfig": {},
+      "fqdn": "phone.netbird.selfhosted",
+      "autoUpdate": {},
+      "addressV6": "/QASNFZ4AAAAAAAAAAAKBUA="
+    },
+    "remotePeers": [
+      {
+        "wgPubKey": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "allowedIps": [
+          "100.64.1.1/32",
+          "fd00:1234:5678::101/128"
+        ],
+        "sshConfig": {},
+        "fqdn": "router-a.netbird.selfhosted",
+        "agentVersion": "0.84.1"
+      },
+      {
+        "wgPubKey": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+        "allowedIps": [
+          "100.64.1.2/32",
+          "fd00:1234:5678::102/128"
+        ],
+        "sshConfig": {},
+        "fqdn": "router-b.netbird.selfhosted",
+        "agentVersion": "0.84.1"
+      }
+    ],
+    "Routes": [
+      {
+        "ID": "fixtureid00000000032:fixtureid00000000003",
+        "Network": "192.0.2.0/32",
+        "NetworkType": "3",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "wiki",
+        "Domains": [
+          "wiki.corp.example"
+        ],
+        "keepRoute": true
+      },
+      {
+        "ID": "fixtureid00000000034:fixtureid00000000003",
+        "Network": "192.0.2.0/32",
+        "NetworkType": "3",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "services",
+        "Domains": [
+          "*.svc.corp.example"
+        ],
+        "keepRoute": true
+      },
+      {
+        "ID": "fixtureid00000000036:fixtureid00000000003",
+        "Network": "10.77.0.0/24",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "subnet",
+        "keepRoute": true
+      },
+      {
+        "ID": "fixtureid00000000018:fixtureid00000000002",
+        "Network": "172.20.0.0/16",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3Bob25lAAAAAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "phone-lan"
+      },
+      {
+        "ID": "fixtureid00000000020",
+        "Network": "0.0.0.0/0",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "exit-a"
+      },
+      {
+        "ID": "fixtureid00000000020-v6-default",
+        "Network": "::/0",
+        "NetworkType": "2",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "exit-a-v6"
+      },
+      {
+        "ID": "fixtureid00000000024",
+        "Network": "192.0.2.0/32",
+        "NetworkType": "3",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "dom-app",
+        "Domains": [
+          "app.corp.example"
+        ]
+      },
+      {
+        "ID": "fixtureid00000000012",
+        "Network": "10.99.0.0/24",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "lab-lan"
+      },
+      {
+        "ID": "fixtureid00000000014",
+        "Network": "fd99:1::/48",
+        "NetworkType": "2",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "lab-v6"
+      },
+      {
+        "ID": "fixtureid00000000016:fixtureid00000000003",
+        "Network": "10.88.0.0/16",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "lab-ha"
+      },
+      {
+        "ID": "fixtureid00000000022",
+        "Network": "0.0.0.0/0",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "exit-b",
+        "skipAutoApply": true
+      },
+      {
+        "ID": "fixtureid00000000022-v6-default",
+        "Network": "::/0",
+        "NetworkType": "2",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "exit-b-v6",
+        "skipAutoApply": true
+      },
+      {
+        "ID": "fixtureid00000000026",
+        "Network": "192.0.2.0/32",
+        "NetworkType": "3",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "dom-internal",
+        "Domains": [
+          "*.internal.example"
+        ],
+        "keepRoute": true
+      },
+      {
+        "ID": "fixtureid00000000016:fixtureid00000000004",
+        "Network": "10.88.0.0/16",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "lab-ha"
+      }
+    ],
+    "DNSConfig": {
+      "ServiceEnable": true,
+      "NameServerGroups": [
+        {
+          "NameServers": [
+            {
+              "IP": "198.51.100.53",
+              "NSType": "1",
+              "Port": "53"
+            }
+          ],
+          "Primary": true
+        },
+        {
+          "NameServers": [
+            {
+              "IP": "10.99.0.53",
+              "NSType": "1",
+              "Port": "53"
+            }
+          ],
+          "Domains": [
+            "match.example.org",
+            "corp.test"
+          ]
+        }
+      ],
+      "CustomZones": [
+        {
+          "Domain": "netbird.selfhosted.",
+          "Records": [
+            {
+              "Name": "laptop-offline.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.2.9"
+            },
+            {
+              "Name": "laptop-offline.netbird.selfhosted",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd00:1234:5678::209"
+            },
+            {
+              "Name": "phone.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.10.5"
+            },
+            {
+              "Name": "phone.netbird.selfhosted",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd00:1234:5678::a05"
+            },
+            {
+              "Name": "router-a.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.1.1"
+            },
+            {
+              "Name": "router-a.netbird.selfhosted",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd00:1234:5678::101"
+            },
+            {
+              "Name": "router-b.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.1.2"
+            },
+            {
+              "Name": "router-b.netbird.selfhosted",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd00:1234:5678::102"
+            }
+          ]
+        },
+        {
+          "Domain": "lab.example.",
+          "Records": [
+            {
+              "Name": "db.lab.example.",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "10.99.0.10"
+            },
+            {
+              "Name": "db.lab.example.",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd99:1::10"
+            },
+            {
+              "Name": "www.lab.example.",
+              "Type": "5",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "db.lab.example."
+            }
+          ],
+          "SearchDomainDisabled": true,
+          "NonAuthoritative": true
+        }
+      ],
+      "ForwarderPort": "22054"
+    },
+    "offlinePeers": [
+      {
+        "wgPubKey": "bmJmaXh0dXJlL2xhcHRvcC1vZmZsaW5lAAAAAAAAAAA=",
+        "allowedIps": [
+          "100.64.2.9/32",
+          "fd00:1234:5678::209/128"
+        ],
+        "sshConfig": {},
+        "fqdn": "laptop-offline.netbird.selfhosted",
+        "agentVersion": "0.84.1"
+      }
+    ],
+    "FirewallRules": [
+      {
+        "PeerIP": "100.64.1.1",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::101",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.2",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABAiA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::102",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAoA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.2.9",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEACCSA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::209",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAACCYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::101",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.2",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABAiA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::102",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAoA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.2.9",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEACCSA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::209",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAACCYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::101",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.2",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEABAiA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::102",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAoA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.2.9",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEACCSA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::209",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAACCYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::101",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAYA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.2",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEABAiA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::102",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAABAoA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.2.9",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "ZEACCSA="
+        ]
+      },
+      {
+        "PeerIP": "fd00:1234:5678::209",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDk=",
+        "sourcePrefixes": [
+          "/QASNFZ4AAAAAAAAAAACCYA="
+        ]
+      }
+    ],
+    "routesFirewallRules": [
+      {
+        "sourceRanges": [
+          "0.0.0.0/0"
+        ],
+        "destination": "172.20.0.0/16",
+        "protocol": "ALL",
+        "portInfo": {},
+        "RouteID": "fixtureid00000000018:fixtureid00000000002"
+      }
+    ],
+    "sshAuth": {
+      "UserIDClaim": "sub"
+    }
+  },
+  "sessionExpiresAt": "1970-01-01T00:00:00Z"
+}

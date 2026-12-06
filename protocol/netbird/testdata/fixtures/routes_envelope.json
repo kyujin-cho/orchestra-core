@@ -1,0 +1,154 @@
+{
+  "netbirdConfig": {
+    "signal": {
+      "uri": "127.0.0.1:10000",
+      "protocol": "HTTP"
+    },
+    "relay": {
+      "urls": [
+        "127.0.0.1:1234"
+      ],
+      "tokenPayload": "REDACTED",
+      "tokenSignature": "REDACTED"
+    },
+    "metrics": {}
+  },
+  "peerConfig": {
+    "address": "100.64.10.5/16",
+    "sshConfig": {},
+    "fqdn": "phone.netbird.selfhosted",
+    "autoUpdate": {}
+  },
+  "sessionExpiresAt": "1970-01-01T00:00:00Z",
+  "NetworkMapEnvelope": {
+    "full": {
+      "serial": "10",
+      "peerConfig": {
+        "address": "100.64.10.5/16",
+        "sshConfig": {},
+        "fqdn": "phone.netbird.selfhosted",
+        "autoUpdate": {}
+      },
+      "network": {
+        "identifier": "af1c8024-ha40-4ce2-9418-34653101fc3c",
+        "netCidr": "100.64.0.0/16",
+        "serial": "10"
+      },
+      "accountSettings": {
+        "peerLoginExpirationNs": "86400000000000"
+      },
+      "dnsDomain": "netbird.selfhosted",
+      "customZoneDomain": "netbird.selfhosted.",
+      "peers": [
+        {
+          "wgPubKey": "bmJmaXh0dXJlL3Bob25lAAAAAAAAAAAAAAAAAAAAAAA=",
+          "ip": "ZEAKBQ==",
+          "dnsLabel": "phone",
+          "agentVersion": "0.84.1",
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true
+        },
+        {
+          "wgPubKey": "bmJmaXh0dXJlL2hhcm5lc3MtZWNoby1wZWVyAAAAAAA=",
+          "ip": "ZEABAQ==",
+          "dnsLabel": "harness-echo-peer",
+          "agentVersion": "0.84.1",
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true
+        }
+      ],
+      "policies": [
+        {
+          "protocol": "ALL",
+          "bidirectional": true,
+          "sourceGroupIds": [
+            ""
+          ],
+          "destinationGroupIds": [
+            ""
+          ]
+        },
+        {
+          "id": "fixtureid00000000004",
+          "protocol": "ALL",
+          "bidirectional": true,
+          "sourceGroupIds": [
+            "fixtureid00000000002"
+          ],
+          "destinationGroupIds": [
+            "fixtureid00000000002"
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "fixtureid00000000002",
+          "peerIndexes": [
+            1,
+            0
+          ]
+        },
+        {
+          "peerIndexes": [
+            1,
+            0
+          ],
+          "isAll": true
+        }
+      ],
+      "routes": [
+        {
+          "id": "fixtureid00000000006",
+          "netId": "sb-lan",
+          "description": "sb-lan",
+          "networkCidr": "10.99.0.0/24",
+          "peerIndexSet": true,
+          "peerIndex": 1,
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000002"
+          ]
+        },
+        {
+          "id": "fixtureid00000000008",
+          "netId": "sb-exit",
+          "description": "sb-exit",
+          "networkCidr": "0.0.0.0/0",
+          "peerIndexSet": true,
+          "peerIndex": 1,
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000002"
+          ]
+        }
+      ],
+      "allDnsRecords": [
+        {
+          "Name": "harness-echo-peer.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.1.1"
+        },
+        {
+          "Name": "phone.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.10.5"
+        }
+      ],
+      "dnsForwarderPort": "22054",
+      "userIdClaim": "sub"
+    }
+  },
+  "Version": 1
+}

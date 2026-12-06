@@ -1,0 +1,128 @@
+{
+  "netbirdConfig": {
+    "signal": {
+      "uri": "127.0.0.1:10000",
+      "protocol": "HTTP"
+    },
+    "relay": {
+      "urls": [
+        "127.0.0.1:1234"
+      ],
+      "tokenPayload": "REDACTED",
+      "tokenSignature": "REDACTED"
+    },
+    "metrics": {}
+  },
+  "peerConfig": {
+    "address": "100.64.10.5/16",
+    "sshConfig": {},
+    "fqdn": "phone.netbird.selfhosted",
+    "autoUpdate": {}
+  },
+  "NetworkMap": {
+    "Serial": "9",
+    "peerConfig": {
+      "address": "100.64.10.5/16",
+      "sshConfig": {},
+      "fqdn": "phone.netbird.selfhosted",
+      "autoUpdate": {}
+    },
+    "remotePeers": [
+      {
+        "wgPubKey": "bmJmaXh0dXJlL2hhcm5lc3MtZWNoby1wZWVyAAAAAAA=",
+        "allowedIps": [
+          "100.64.1.1/32"
+        ],
+        "sshConfig": {},
+        "fqdn": "harness-echo-peer.netbird.selfhosted",
+        "agentVersion": "0.84.1"
+      }
+    ],
+    "Routes": [
+      {
+        "ID": "fixtureid00000000005",
+        "Network": "10.99.0.0/24",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL2hhcm5lc3MtZWNoby1wZWVyAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "sb-lan"
+      },
+      {
+        "ID": "fixtureid00000000007",
+        "Network": "0.0.0.0/0",
+        "NetworkType": "1",
+        "Peer": "bmJmaXh0dXJlL2hhcm5lc3MtZWNoby1wZWVyAAAAAAA=",
+        "Metric": "9999",
+        "Masquerade": true,
+        "NetID": "sb-exit"
+      }
+    ],
+    "DNSConfig": {
+      "ServiceEnable": true,
+      "CustomZones": [
+        {
+          "Domain": "netbird.selfhosted.",
+          "Records": [
+            {
+              "Name": "harness-echo-peer.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.1.1"
+            },
+            {
+              "Name": "phone.netbird.selfhosted",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "100.64.10.5"
+            }
+          ]
+        }
+      ],
+      "ForwarderPort": "22054"
+    },
+    "FirewallRules": [
+      {
+        "PeerIP": "100.64.1.1",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDE=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDM=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      },
+      {
+        "PeerIP": "100.64.1.1",
+        "Direction": "OUT",
+        "Protocol": "ALL",
+        "PolicyID": "Zml4dHVyZWlkMDAwMDAwMDAwMDM=",
+        "sourcePrefixes": [
+          "ZEABASA="
+        ]
+      }
+    ],
+    "routesFirewallRulesIsEmpty": true,
+    "sshAuth": {
+      "UserIDClaim": "sub"
+    }
+  },
+  "sessionExpiresAt": "1970-01-01T00:00:00Z"
+}
