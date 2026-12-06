@@ -593,10 +593,13 @@ func TestFixturesSnapshotSwap(t *testing.T) {
 			break
 		}
 	}
-	endpoint.routes.snapshot.Store(routes)
-	endpoint.routes.dynamic.prune(routes.domainRoutes)
+	// Stop the readers and the dynamic-address writer before installing the
+	// final map: a writer still running after the last prune could add
+	// 10.77.5.5 back and make the assertions below flaky.
 	stop.Store(true)
 	readers.Wait()
+	endpoint.routes.snapshot.Store(routes)
+	endpoint.routes.dynamic.prune(routes.domainRoutes)
 	t.Logf("%d swaps, %d consistent reads", swaps, reads.Load())
 
 	// The routes map is installed last: the full map's routes and
