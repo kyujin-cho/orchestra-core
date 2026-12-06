@@ -118,3 +118,22 @@ func TestPlatformOSInfo(t *testing.T) {
 	require.Empty(t, osName)
 	require.Empty(t, osVersion)
 }
+
+type networkExtensionPlatform struct {
+	adapter.PlatformInterface
+	underNetworkExtension bool
+	includeAllNetworks    bool
+}
+
+func (p networkExtensionPlatform) UnderNetworkExtension() bool { return p.underNetworkExtension }
+func (p networkExtensionPlatform) NetworkExtensionIncludeAllNetworks() bool {
+	return p.includeAllNetworks
+}
+
+func TestCheckPlatformIncludeAllNetworks(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, checkPlatform(nil))
+	require.NoError(t, checkPlatform(networkExtensionPlatform{underNetworkExtension: true}))
+	require.NoError(t, checkPlatform(networkExtensionPlatform{includeAllNetworks: true}), "only a Network Extension is affected")
+	require.ErrorContains(t, checkPlatform(networkExtensionPlatform{underNetworkExtension: true, includeAllNetworks: true}), "includeAllNetworks")
+}

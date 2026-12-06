@@ -20,7 +20,7 @@ import (
 )
 
 // fakePlatform records the notifications the endpoint sends. Only the
-// notification methods are implemented.
+// notification methods and UnderNetworkExtension are implemented.
 type fakePlatform struct {
 	adapter.PlatformInterface
 	usePlatformNotification bool
@@ -28,6 +28,10 @@ type fakePlatform struct {
 	access    sync.Mutex
 	sent      []*adapter.Notification
 	cancelled []string
+}
+
+func (p *fakePlatform) UnderNetworkExtension() bool {
+	return false
 }
 
 func (p *fakePlatform) UsePlatformNotification() bool {

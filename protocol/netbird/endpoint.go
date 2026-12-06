@@ -134,6 +134,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	configPath = filemanager.BasePath(ctx, os.ExpandEnv(configPath))
 	configPath, _ = filepath.Abs(configPath)
 	platformInterface := service.FromContext[adapter.PlatformInterface](ctx)
+	err = checkPlatform(platformInterface)
+	if err != nil {
+		return nil, err
+	}
 	deviceName := options.DeviceName
 	if deviceName == "" && platformInterface != nil {
 		deviceName = platformInterface.TailscaleHostname()
