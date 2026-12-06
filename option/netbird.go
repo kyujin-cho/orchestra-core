@@ -56,7 +56,9 @@ type NetBirdEndpointOptions struct {
 	LogLevel string `json:"log_level,omitempty"`
 	// OSName and OSVersion are reported to management for posture checks.
 	// The embedded client cannot detect them on iOS, where the platform
-	// supplies them; these fields override that.
+	// supplies them (libbox SetupOptions OSName / OSVersion); these fields
+	// override that. Empty fields use the platform's values when it has
+	// them, else the embedded client's own detection.
 	OSName    string `json:"os_name,omitempty"`
 	OSVersion string `json:"os_version,omitempty"`
 	// AcceptDefaultResolvers lets the netbird DNS server answer every domain

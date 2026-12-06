@@ -145,6 +145,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if deviceName == "" {
 		deviceName = "sing-box"
 	}
+	options.OSName, options.OSVersion = platformOSInfo(options.OSName, options.OSVersion, platformInterface)
 	e := &Endpoint{
 		Adapter:                endpoint.NewAdapter(C.TypeNetBird, tag, []string{N.NetworkTCP, N.NetworkUDP}, nil),
 		ctx:                    ctx,

@@ -5,6 +5,7 @@ package netbird
 import (
 	"testing"
 
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 
 	"github.com/stretchr/testify/require"
@@ -86,4 +87,34 @@ func TestValidateOptions(t *testing.T) {
 			require.ErrorContains(t, err, testCase.message)
 		})
 	}
+}
+
+type osInfoPlatform struct {
+	adapter.PlatformInterface
+	osName    string
+	osVersion string
+}
+
+func (p osInfoPlatform) OSName() string    { return p.osName }
+func (p osInfoPlatform) OSVersion() string { return p.osVersion }
+
+func TestPlatformOSInfo(t *testing.T) {
+	t.Parallel()
+	platform := osInfoPlatform{osName: "iOS", osVersion: "26.1"}
+	osName, osVersion := platformOSInfo("", "", platform)
+	require.Equal(t, "iOS", osName)
+	require.Equal(t, "26.1", osVersion)
+
+	osName, osVersion = platformOSInfo("iPadOS", "", platform)
+	require.Equal(t, "iPadOS", osName, "an explicit os_name wins")
+	require.Equal(t, "26.1", osVersion)
+
+	osName, osVersion = platformOSInfo("", "", nil)
+	require.Empty(t, osName, "no platform leaves detection to the embedded client")
+	require.Empty(t, osVersion)
+
+	var withoutOSInfo struct{ adapter.PlatformInterface }
+	osName, osVersion = platformOSInfo("", "", withoutOSInfo)
+	require.Empty(t, osName)
+	require.Empty(t, osVersion)
 }

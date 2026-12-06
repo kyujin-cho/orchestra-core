@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 
@@ -75,6 +76,23 @@ func validateOptions(options option.NetBirdEndpointOptions) error {
 		}
 	}
 	return nil
+}
+
+// platformOSInfo fills empty os_name and os_version from the platform, which
+// is the only source of them inside an iOS Network Extension. Values set in
+// the options win.
+func platformOSInfo(osName string, osVersion string, platform adapter.PlatformInterface) (string, string) {
+	info, loaded := platform.(adapter.PlatformOSInfo)
+	if !loaded {
+		return osName, osVersion
+	}
+	if osName == "" {
+		osName = info.OSName()
+	}
+	if osVersion == "" {
+		osVersion = info.OSVersion()
+	}
+	return osName, osVersion
 }
 
 // embedOptions maps the endpoint options onto embed.Options. StatePath is

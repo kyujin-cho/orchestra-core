@@ -9,6 +9,15 @@ import (
 	"github.com/sagernet/sing/common/logger"
 )
 
+// PlatformOSInfo is optionally implemented by a PlatformInterface that knows
+// the operating system name and version, for platforms where they cannot be
+// detected from inside the process (an iOS Network Extension). Empty values
+// mean unknown.
+type PlatformOSInfo interface {
+	OSName() string
+	OSVersion() string
+}
+
 type PlatformInterface interface {
 	Initialize(networkManager NetworkManager) error
 
