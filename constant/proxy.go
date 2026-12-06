@@ -32,6 +32,7 @@ const (
 	TypeMASQUEClient       = "masque-client"
 	TypeMASQUEServer       = "masque-server"
 	TypeTailscale          = "tailscale"
+	TypeNetBird            = "netbird"
 	TypeTailcat            = "tailcat"
 	TypeCloudflared        = "cloudflared"
 	TypeDERP               = "derp"
@@ -117,6 +118,8 @@ func ProxyDisplayName(proxyType string) string {
 		return "MASQUE Server"
 	case TypeTailscale:
 		return "Tailscale"
+	case TypeNetBird:
+		return "NetBird"
 	case TypeTailcat:
 		return "Tailcat"
 	case TypeCloudflared:
