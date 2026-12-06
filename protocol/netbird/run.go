@@ -125,12 +125,15 @@ func (e *Endpoint) serve(ctx context.Context, client *embed.Client) (needsLogin 
 	e.connected.Store(true)
 	defer e.connected.Store(false)
 	e.logger.Info("netbird connected, address: ", localState.IP, ", name: ", localState.FQDN)
-	// Seam for the network map sync (orchestra#11) and the DNS server
-	// (orchestra#15): both start from here and follow updates.
+	// The network map sync follows every status tick (sync.go). The DNS
+	// server (orchestra#15) starts from here too. A new client starts from
+	// revision zero, so a restarted client always republishes its sets.
+	e.routes.revision = 0
 	for {
 		if clientNeedsLogin(client) {
 			return true
 		}
+		e.syncRoutes(client)
 		select {
 		case <-ctx.Done():
 			return false
@@ -185,6 +188,7 @@ func (e *Endpoint) close() error {
 		}
 	}
 	e.releaseInstance()
+	e.resetRoutes()
 	return nil
 }
 

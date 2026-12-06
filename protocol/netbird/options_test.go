@@ -32,21 +32,23 @@ func TestEmbedOptionsMapping(t *testing.T) {
 	lazyConnection := true
 	wireguardPort := uint16(0)
 	options := option.NetBirdEndpointOptions{
-		ManagementURL:  "https://netbird.example.com:443",
-		JWTToken:       "jwt",
-		BlockInbound:   &blockInbound,
-		DisableIPv6:    true,
-		LazyConnection: &lazyConnection,
-		MTU:            1400,
-		WireguardPort:  &wireguardPort,
-		LogLevel:       "debug",
-		OSName:         "iOS",
-		OSVersion:      "26.1",
+		ManagementURL:       "https://netbird.example.com:443",
+		JWTToken:            "jwt",
+		BlockInbound:        &blockInbound,
+		DisableIPv6:         true,
+		LazyConnection:      &lazyConnection,
+		DisableClientRoutes: true,
+		MTU:                 1400,
+		WireguardPort:       &wireguardPort,
+		LogLevel:            "debug",
+		OSName:              "iOS",
+		OSVersion:           "26.1",
 	}
 	require.NoError(t, validateOptions(options))
 	embedOptions := embedOptions(options, "device", "config.json")
 	require.False(t, embedOptions.BlockInbound)
 	require.True(t, embedOptions.DisableIPv6)
+	require.True(t, embedOptions.DisableClientRoutes)
 	require.Equal(t, &lazyConnection, embedOptions.LazyConnectionEnabled)
 	require.NotNil(t, embedOptions.WireguardPort)
 	require.Equal(t, 0, *embedOptions.WireguardPort)

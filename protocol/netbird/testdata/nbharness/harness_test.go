@@ -8,10 +8,15 @@
 //	NBH_STORE_SQL    path to client/testdata/store.sql (required)
 //	NBH_MGMT_DELAY   delay before management starts listening (default 0)
 //	NBH_MGMT_PORT    management port (default: random)
+//	NBH_ROUTES       when set, wait for the next peer to register, then put
+//	                 it and the echo peer in a group and have the echo peer
+//	                 route routesSubnet (NetID routesSubnetID) and serve as
+//	                 an auto-applied exit node (NetID routesExitID) for it
 //
 // Output (stdout): "MGMT <url>" as soon as the port is known, then
-// "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up.
-// It runs until stdin is closed.
+// "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, and
+// with NBH_ROUTES "ROUTES <subnet> <subnet-netid> <exit-netid>" once the
+// routes exist. It runs until stdin is closed.
 package sbharness
 
 import (
@@ -19,6 +24,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -28,6 +34,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 	"go.uber.org/mock/gomock"
+	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"google.golang.org/grpc"
 
 	"github.com/netbirdio/netbird/client/embed"
@@ -49,13 +56,24 @@ import (
 	"github.com/netbirdio/netbird/management/server/store"
 	"github.com/netbirdio/netbird/management/server/telemetry"
 	"github.com/netbirdio/netbird/management/server/types"
+	"github.com/netbirdio/netbird/route"
 	mgmtProto "github.com/netbirdio/netbird/shared/management/proto"
 	sigProto "github.com/netbirdio/netbird/shared/signal/proto"
 	sig "github.com/netbirdio/netbird/signal/server"
 	"github.com/netbirdio/netbird/util"
 )
 
-const testSetupKey = "A2C8E62B-38F5-4553-B31E-DD66C696CEBB"
+const (
+	testSetupKey  = "A2C8E62B-38F5-4553-B31E-DD66C696CEBB"
+	testAccountID = "bf1c8084-ba50-4ce7-9439-34653001fc3b"
+	testAdminID   = "edafee4e-63fb-11ec-90d6-0242ac120003"
+)
+
+const (
+	routesSubnet   = "10.99.0.0/24"
+	routesSubnetID = "sb-lan"
+	routesExitID   = "sb-exit"
+)
 
 const (
 	echoTCPPort = 7777
@@ -85,7 +103,7 @@ func TestServe(t *testing.T) {
 	if delay > 0 {
 		time.Sleep(delay)
 	}
-	startManagement(t, signalAddr, mgmtAddr, storeSQL)
+	accountManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
 	fmt.Fprintln(os.Stderr, "harness: management listening on", mgmtAddr)
 
 	wgPort := 0
@@ -139,6 +157,10 @@ func TestServe(t *testing.T) {
 	overlayIP := strings.Split(client.CachedStatus().LocalPeerState.IP, "/")[0]
 	fmt.Println("PEER", overlayIP, echoTCPPort, echoUDPPort)
 
+	if os.Getenv("NBH_ROUTES") != "" {
+		go createRoutes(accountManager, client)
+	}
+
 	_, _ = io.Copy(io.Discard, os.Stdin)
 }
 
@@ -155,8 +177,87 @@ func startSignal(t *testing.T) string {
 	return lis.Addr().String()
 }
 
+// createRoutes waits for a peer other than the echo peer, then makes the echo
+// peer its routing peer for routesSubnet and its exit node. The exit node is
+// auto-applied (SkipAutoApply false), so a client that does not deselect it
+// ends up using it.
+func createRoutes(accountManager *mgmt.DefaultAccountManager, echo *embed.Client) {
+	ctx := context.Background()
+	fail := func(step string, err error) {
+		fmt.Fprintln(os.Stderr, "harness: create routes:", step+":", err)
+		fmt.Println("ROUTES-FAILED", step)
+	}
+	cfg, err := echo.GetConfig()
+	if err != nil {
+		fail("echo config", err)
+		return
+	}
+	key, err := wgtypes.ParseKey(cfg.PrivateKey)
+	if err != nil {
+		fail("echo key", err)
+		return
+	}
+	echoPeer, err := accountManager.Store.GetPeerByPeerPubKey(ctx, store.LockingStrengthNone, key.PublicKey().String())
+	if err != nil {
+		fail("echo peer", err)
+		return
+	}
+	var clientPeerID string
+	deadline := time.Now().Add(5 * time.Minute)
+	for clientPeerID == "" {
+		if time.Now().After(deadline) {
+			fail("wait for client peer", fmt.Errorf("no second peer registered"))
+			return
+		}
+		peerList, err := accountManager.Store.GetAccountPeers(ctx, store.LockingStrengthNone, testAccountID, "", "", "")
+		if err == nil {
+			for _, accountPeer := range peerList {
+				if accountPeer.ID != echoPeer.ID {
+					clientPeerID = accountPeer.ID
+				}
+			}
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	group := &types.Group{ID: "d4b6qkl2fvbs73b2hn41", Name: "sb-routes", Peers: []string{echoPeer.ID, clientPeerID}}
+	if err := accountManager.CreateGroup(ctx, testAccountID, testAdminID, group); err != nil {
+		fail("group", err)
+		return
+	}
+	_, err = accountManager.SavePolicy(ctx, testAccountID, testAdminID, &types.Policy{
+		Name:    "sb-routes",
+		Enabled: true,
+		Rules: []*types.PolicyRule{{
+			Name:          "sb-routes",
+			Enabled:       true,
+			Sources:       []string{group.ID},
+			Destinations:  []string{group.ID},
+			Bidirectional: true,
+			Protocol:      types.PolicyRuleProtocolALL,
+			Action:        types.PolicyTrafficActionAccept,
+		}},
+	}, true)
+	if err != nil {
+		fail("policy", err)
+		return
+	}
+	_, err = accountManager.CreateRoute(ctx, testAccountID, netip.MustParsePrefix(routesSubnet), route.IPv4Network, nil,
+		echoPeer.ID, nil, "subnet", routesSubnetID, true, 9999, []string{group.ID}, nil, true, testAdminID, false, false)
+	if err != nil {
+		fail("subnet route", err)
+		return
+	}
+	_, err = accountManager.CreateRoute(ctx, testAccountID, netip.MustParsePrefix("0.0.0.0/0"), route.IPv4Network, nil,
+		echoPeer.ID, nil, "exit node", routesExitID, true, 9999, []string{group.ID}, nil, true, testAdminID, false, false)
+	if err != nil {
+		fail("exit route", err)
+		return
+	}
+	fmt.Println("ROUTES", routesSubnet, routesSubnetID, routesExitID)
+}
+
 // startManagement mirrors startManagementWithManager in client/embed/embed_test.go.
-func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string) {
+func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string) *mgmt.DefaultAccountManager {
 	t.Helper()
 	cfg := &config.Config{
 		Stuns:      []*config.Host{},
@@ -208,4 +309,5 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	mgmtProto.RegisterManagementServiceServer(s, mgmtServer)
 	go func() { _ = s.Serve(lis) }()
 	t.Cleanup(s.Stop)
+	return accountManager
 }

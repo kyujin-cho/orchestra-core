@@ -15,6 +15,8 @@ package netbird_test
 // so it may import management/internals; it requires the fork through the
 // same replace as this module.
 //
+// TestIntegrationPreferredRoutes runs the harness with NBH_ROUTES.
+//
 // Run with:
 //
 //	NB_HARNESS_BIN=/path/to/nbharness.test \
@@ -29,9 +31,11 @@ import (
 	"context"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +43,7 @@ import (
 	"github.com/sagernet/sing-box/protocol/netbird"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+	"github.com/sagernet/sing/protocol/socks"
 
 	"github.com/stretchr/testify/require"
 )
@@ -51,7 +56,7 @@ type harness struct {
 	lines         chan []string
 }
 
-func startHarness(t *testing.T, managementDelay time.Duration) *harness {
+func startHarness(t *testing.T, managementDelay time.Duration, environment ...string) *harness {
 	t.Helper()
 	binary := os.Getenv("NB_HARNESS_BIN")
 	storeSQL := os.Getenv("NB_HARNESS_STORE_SQL")
@@ -60,6 +65,7 @@ func startHarness(t *testing.T, managementDelay time.Duration) *harness {
 	}
 	command := exec.Command(binary, "-test.run", "^TestServe$", "-test.timeout", "15m")
 	command.Env = append(os.Environ(), "NBH_STORE_SQL="+storeSQL, "NBH_MGMT_DELAY="+managementDelay.String())
+	command.Env = append(command.Env, environment...)
 	stdin, err := command.StdinPipe()
 	require.NoError(t, err)
 	stdout, err := command.StdoutPipe()
@@ -87,7 +93,7 @@ func startHarness(t *testing.T, managementDelay time.Duration) *harness {
 			t.Log("harness log tail:\n", tail(string(content), 4000))
 		}
 	})
-	h := &harness{lines: make(chan []string, 4)}
+	h := &harness{lines: make(chan []string, 8)}
 	go func() {
 		scanner := bufio.NewScanner(stdout)
 		for scanner.Scan() {
@@ -271,4 +277,193 @@ func TestIntegrationRejectedLogin(t *testing.T) {
 	time.Sleep(6 * time.Second)
 	state, _ := endpoint.State()
 	require.Equal(t, netbird.StateNeedsLogin, state)
+}
+
+// TestIntegrationPreferredRoutes has the echo peer route a subnet and serve
+// as an auto-applied exit node, then checks the endpoint's preferred sets (the
+// overlay and the routed subnet match, the internet does not, the exit node is
+// deselected by default) and that a route rule with preferred_by sends overlay
+// and routed-subnet connections to the endpoint and everything else to direct.
+func TestIntegrationPreferredRoutes(t *testing.T) {
+	h := startHarness(t, 0, "NBH_ROUTES=1")
+	h.waitPeer(t, 90*time.Second)
+
+	localEcho := startLocalEcho(t)
+	mixedPort := closedPort(t)
+	logPath := filepath.Join(t.TempDir(), "box.log")
+	t.Cleanup(func() {
+		if t.Failed() {
+			logContent, _ := os.ReadFile(logPath)
+			t.Log("box log tail:\n", tail(string(logContent), 4000))
+		}
+	})
+	content := `{
+		"log": {"level": "debug", "output": "` + logPath + `"},
+		"inbounds": [{"type": "mixed", "tag": "mixed-in", "listen": "127.0.0.1", "listen_port": ` + strconv.Itoa(mixedPort) + `}],
+		"outbounds": [{"type": "direct", "tag": "direct"}],
+		"endpoints": [` + endpointConfig("nb", filepath.Join(t.TempDir(), "netbird", "config.json"), h.managementURL, `, "device_name": "sing-box-routes"`) + `],
+		"route": {
+			"rules": [{"preferred_by": ["nb"], "outbound": "nb"}],
+			"final": "direct"
+		}
+	}`
+	instance, err := newBox(t, content)
+	require.NoError(t, err)
+	require.NoError(t, instance.Start())
+	t.Cleanup(func() { require.NoError(t, instance.Close()) })
+	outbound, _ := instance.Endpoint().Get("nb")
+	endpoint := outbound.(*netbird.Endpoint)
+	waitState(t, endpoint, netbird.StateConnected, 90*time.Second)
+
+	fields := h.expect(t, "ROUTES", 3*time.Minute)
+	subnet := netip.MustParsePrefix(fields[1])
+	subnetID, exitID := fields[2], fields[3]
+	subnetHost := subnet.Addr().Next().Next()
+
+	peerAddress := netip.MustParseAddr(h.peerIP)
+	require.Eventually(t, func() bool {
+		return endpoint.PreferredAddress(nil, peerAddress) && endpoint.PreferredAddress(nil, subnetHost)
+	}, 60*time.Second, 100*time.Millisecond, "overlay peer and routed subnet must be preferred")
+	require.Eventually(t, func() bool {
+		routes, err := endpoint.Routes()
+		if err != nil {
+			return false
+		}
+		var subnetSelected, exitListed, exitSelected bool
+		for _, route := range routes {
+			switch route.NetID {
+			case subnetID:
+				subnetSelected = route.Selected
+			case exitID:
+				exitListed = route.ExitNode
+				exitSelected = route.Selected
+			}
+		}
+		return subnetSelected && exitListed && !exitSelected
+	}, 60*time.Second, 100*time.Millisecond, "the auto-applied exit node must be deselected")
+	for _, address := range []string{"1.1.1.1", "8.8.8.8", "192.0.2.0", "2606:4700:4700::1111"} {
+		require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr(address)), address)
+	}
+	// Only NetBird peers' exact addresses and the resolver are preferred,
+	// not the whole overlay /16 (D10). The harness account uses a /16.
+	overlay := netip.PrefixFrom(peerAddress, 16).Masked()
+	resolver := overlay.Addr().As4()
+	resolver[2], resolver[3] = 255, 254
+	require.True(t, endpoint.PreferredAddress(nil, netip.AddrFrom4(resolver)), "NetBird's resolver address")
+	ownAddress := netip.MustParsePrefix(endpointAddress(t, endpoint)).Addr()
+	stranger := overlay.Addr().As4()
+	stranger[2], stranger[3] = 77, 77
+	strangerAddress := netip.AddrFrom4(stranger)
+	require.NotEqual(t, peerAddress, strangerAddress)
+	require.NotEqual(t, ownAddress, strangerAddress)
+	require.False(t, endpoint.PreferredAddress(nil, strangerAddress), "an address inside the NetBird /16 that is no NetBird peer")
+	require.False(t, endpoint.PreferredAddress(nil, ownAddress), "this peer's own address")
+	require.True(t, endpoint.PreferredDomain(nil, "harness-echo-peer.netbird.selfhosted"))
+	require.False(t, endpoint.PreferredDomain(nil, "example.com"))
+	require.Empty(t, endpoint.CollisionWarning())
+
+	// The exit node stays deselected: a later status tick must not let
+	// the auto-apply come back.
+	time.Sleep(3 * time.Second)
+	routes, err := endpoint.Routes()
+	require.NoError(t, err)
+	for _, route := range routes {
+		if route.NetID == exitID {
+			require.False(t, route.Selected, "exit node must stay deselected")
+		}
+	}
+	require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("1.1.1.1")))
+
+	socksClient := socks.NewClient(N.SystemDialer, M.ParseSocksaddrHostPort("127.0.0.1", uint16(mixedPort)), socks.Version5, "", "")
+	// Overlay traffic reaches the echo peer through nb.
+	overlayDestination := M.ParseSocksaddrHostPortStr(h.peerIP, h.tcpPort)
+	require.Eventually(t, func() bool {
+		return echoThrough(t, socksClient, overlayDestination) == nil
+	}, 60*time.Second, time.Second, "echo through the mixed inbound to the overlay peer")
+	// Other traffic goes to direct.
+	require.NoError(t, echoThrough(t, socksClient, localEcho))
+	// Routed-subnet traffic is sent to nb. Nothing listens behind the
+	// routing peer, so only the routing decision is checked.
+	subnetDestination := M.SocksaddrFrom(subnetHost, 7777)
+	_ = echoThrough(t, socksClient, subnetDestination)
+
+	require.Eventually(t, func() bool {
+		logContent, err := os.ReadFile(logPath)
+		if err != nil {
+			return false
+		}
+		lines := strings.Split(string(logContent), "\n")
+		return hasLogLine(lines, "endpoint/netbird[nb]", "outbound connection to "+overlayDestination.String()) &&
+			hasLogLine(lines, "endpoint/netbird[nb]", "outbound connection to "+subnetDestination.String()) &&
+			hasLogLine(lines, "outbound/direct[direct]", "outbound connection to "+localEcho.String()) &&
+			!hasLogLine(lines, "outbound/direct[direct]", "outbound connection to "+overlayDestination.String()) &&
+			!hasLogLine(lines, "outbound/direct[direct]", "outbound connection to "+subnetDestination.String()) &&
+			!hasLogLine(lines, "endpoint/netbird[nb]", "outbound connection to "+localEcho.String())
+	}, 10*time.Second, 200*time.Millisecond, "overlay and routed-subnet connections must go to nb, the rest to direct")
+}
+
+// endpointAddress returns the endpoint's own overlay address with its prefix
+// length.
+func endpointAddress(t *testing.T, endpoint *netbird.Endpoint) string {
+	t.Helper()
+	address := endpoint.LocalAddress()
+	require.NotEmpty(t, address)
+	return address
+}
+
+func hasLogLine(lines []string, tag string, message string) bool {
+	for _, line := range lines {
+		if strings.Contains(line, tag) && strings.Contains(line, message) {
+			return true
+		}
+	}
+	return false
+}
+
+// echoThrough dials destination through the SOCKS client and checks a round
+// trip.
+func echoThrough(t *testing.T, client *socks.Client, destination M.Socksaddr) error {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, err := client.DialContext(ctx, N.NetworkTCP, destination)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	message := []byte("hello via mixed to " + destination.String())
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if _, err = conn.Write(message); err != nil {
+		return err
+	}
+	reply := make([]byte, len(message))
+	if _, err = io.ReadFull(conn, reply); err != nil {
+		return err
+	}
+	if string(reply) != string(message) {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+
+// startLocalEcho serves TCP echo on a local port, the "internet" destination
+// that must go direct.
+func startLocalEcho(t *testing.T) M.Socksaddr {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				_, _ = io.Copy(conn, conn)
+			}()
+		}
+	}()
+	return M.SocksaddrFromNet(listener.Addr())
 }
