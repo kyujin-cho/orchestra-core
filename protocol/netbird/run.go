@@ -27,8 +27,10 @@ const (
 	// StateConnected: the engine is up and dials go through.
 	StateConnected State = "Connected"
 	// StateNeedsLogin: management rejected the login (invalid or used-up
-	// setup key, expired SSO session). Retrying cannot help, so the endpoint
-	// stays here until it is restarted with a fresh credential.
+	// setup key, expired SSO session, no credential for an unregistered
+	// peer), or the user logged out. Retrying cannot help, so the endpoint
+	// stays here until a JWT is submitted (TriggerReauth) or it is restarted
+	// with a fresh credential.
 	StateNeedsLogin State = "NeedsLogin"
 )
 
@@ -60,6 +62,17 @@ func (e *Endpoint) setState(state State, lastErr error) {
 	e.state.state = state
 	e.state.lastErr = lastErr
 	e.state.access.Unlock()
+	e.status.notify()
+}
+
+// enterNeedsLogin moves to NeedsLogin and, unless the user logged out, asks
+// the platform to show the login notification. The run loop stops at
+// NeedsLogin, so this runs once per transition.
+func (e *Endpoint) enterNeedsLogin(lastErr error, notify bool) {
+	e.setState(StateNeedsLogin, lastErr)
+	if notify {
+		e.sendLoginNotification()
+	}
 }
 
 // runLoop starts the client and retries failed starts with exponential backoff
@@ -67,13 +80,13 @@ func (e *Endpoint) setState(state State, lastErr error) {
 // at once) until it is up, ctx is cancelled, or management rejects the login.
 // Once up, the client's own connect loop handles reconnects; runLoop watches
 // for a rejected login, which ends that loop for good.
-func (e *Endpoint) runLoop(ctx context.Context, client *embed.Client) {
+func (e *Endpoint) runLoop(ctx context.Context, client *embed.Client, loopDone chan struct{}) {
 	defer func() {
 		e.connected.Store(false)
 		if e.closing.Load() {
 			e.releaseInstance()
 		}
-		close(e.loopDone)
+		close(loopDone)
 	}()
 	delay := retryInitialDelay
 	for {
@@ -86,9 +99,8 @@ func (e *Endpoint) runLoop(ctx context.Context, client *embed.Client) {
 				e.setState(StateIdle, nil)
 				return
 			}
-			loginErr := E.New("management requires a new login")
-			e.setState(StateNeedsLogin, loginErr)
-			e.logger.Error("netbird login expired or was revoked; not retrying until the endpoint is restarted with a fresh credential")
+			e.logger.Error("netbird login expired or was revoked; not retrying until a new login is submitted or the endpoint is restarted with a fresh credential")
+			e.enterNeedsLogin(E.New("management requires a new login"), true)
 			return
 		}
 		if ctx.Err() != nil {
@@ -96,8 +108,8 @@ func (e *Endpoint) runLoop(ctx context.Context, client *embed.Client) {
 			return
 		}
 		if isLoginError(err) || clientNeedsLogin(client) {
-			e.setState(StateNeedsLogin, err)
 			e.logger.Error("netbird login rejected by management, not retrying: ", err)
+			e.enterNeedsLogin(err, true)
 			return
 		}
 		e.setState(StateConnecting, err)
@@ -122,9 +134,10 @@ func (e *Endpoint) serve(ctx context.Context, client *embed.Client) (needsLogin 
 	defer unsubscribe()
 	localState := client.CachedStatus().LocalPeerState
 	e.connectGeneration.Add(1)
-	e.setState(StateConnected, nil)
 	e.connected.Store(true)
 	defer e.connected.Store(false)
+	e.setState(StateConnected, nil)
+	e.cancelLoginNotification()
 	e.logger.Info("netbird connected, address: ", localState.IP, ", name: ", localState.FQDN)
 	// The network map sync follows every status tick (sync.go); the DNS
 	// server reads the published snapshot. A new client starts from
@@ -135,9 +148,11 @@ func (e *Endpoint) serve(ctx context.Context, client *embed.Client) (needsLogin 
 			return true
 		}
 		e.syncRoutes(client)
+		e.status.notify()
 		select {
 		case <-ctx.Done():
 			return false
+		case <-e.resync:
 		case _, loaded := <-updates:
 			if !loaded {
 				return false
@@ -175,14 +190,17 @@ func (e *Endpoint) sleep(ctx context.Context, delay time.Duration) bool {
 // management cannot be interrupted, and finishes stopping in the background.
 func (e *Endpoint) close() error {
 	e.closing.Store(true)
-	if e.cancel != nil {
-		e.cancel()
+	e.lifecycleAccess.Lock()
+	cancel, loopDone := e.cancel, e.loopDone
+	e.lifecycleAccess.Unlock()
+	if cancel != nil {
+		cancel()
 	}
-	if e.loopDone != nil {
+	if loopDone != nil {
 		timer := time.NewTimer(closeTimeout)
 		defer timer.Stop()
 		select {
-		case <-e.loopDone:
+		case <-loopDone:
 		case <-timer.C:
 			e.logger.Warn("netbird client is still starting, it stops in the background")
 			return nil
@@ -190,6 +208,7 @@ func (e *Endpoint) close() error {
 	}
 	e.releaseInstance()
 	e.resetRoutes()
+	e.status.notify()
 	return nil
 }
 

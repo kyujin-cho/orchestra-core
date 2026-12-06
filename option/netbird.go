@@ -17,10 +17,20 @@ type NetBirdEndpointOptions struct {
 	// default (https://api.netbird.io:443).
 	ManagementURL string `json:"management_url,omitempty"`
 	// SetupKey, JWTToken and PrivateKey are the credentials. Exactly one of
-	// them is required.
+	// them is required, unless JWTFromPlatform is set.
 	SetupKey   string `json:"setup_key,omitempty"`
 	JWTToken   string `json:"jwt_token,omitempty"`
 	PrivateKey string `json:"private_key,omitempty"`
+	// JWTFromPlatform declares that the containing app hands in the SSO
+	// login (decision D8-A): the endpoint may start without a credential,
+	// with the WireGuard key persisted in config_path alone. When management
+	// requires a login (the peer is not registered yet, or its SSO session
+	// expired), the endpoint enters NeedsLogin, sends the platform
+	// notification "netbird-authentication" that opens
+	// orchestra://netbird/login?tag=<tag>, and waits for a JWT submitted
+	// through the daemon's NetBirdSubmitJWT RPC. At most one credential may
+	// still be set.
+	JWTFromPlatform bool `json:"jwt_from_platform,omitempty"`
 	// DeviceName is the peer name reported to management. Empty uses the
 	// platform device name, then the host name.
 	DeviceName string `json:"device_name,omitempty"`

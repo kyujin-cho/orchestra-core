@@ -28,6 +28,9 @@ type routeState struct {
 	snapshot  atomic.Pointer[routeSnapshot]
 	dynamic   dynamicAddresses
 	collision atomic.Pointer[string]
+	// forceSync makes the next sync apply the exit node policy and rebuild
+	// the snapshot, after SetExitNode.
+	forceSync atomic.Bool
 	// The fields below are owned by the serve goroutine.
 	revision         uint64
 	selectionKey     string
@@ -114,7 +117,8 @@ func (e *Endpoint) LocalAddress() string {
 func (e *Endpoint) syncRoutes(client *embed.Client) {
 	state := &e.routes
 	revision := client.NetworkMapRevision()
-	revisionChanged := revision != 0 && revision != state.revision
+	forced := state.forceSync.Swap(false)
+	revisionChanged := forced || revision != 0 && revision != state.revision
 	if revisionChanged {
 		e.applyExitNodePolicy(client)
 	}
@@ -143,7 +147,7 @@ func (e *Endpoint) syncRoutes(client *embed.Client) {
 	input := snapshotInput{
 		networkMap:          networkMap,
 		ownPublicKey:        client.CachedStatus().LocalPeerState.PubKey,
-		exitNode:            e.exitNode,
+		exitNode:            e.configuredExitNode(),
 		disableClientRoutes: e.disableClientRoutes,
 	}
 	if dnsAddress, loaded := client.DNSAddress(); loaded {
@@ -168,16 +172,16 @@ func (e *Endpoint) syncRoutes(client *embed.Client) {
 // new network map.
 func (e *Endpoint) applyExitNodePolicy(client *embed.Client) {
 	var warning string
-	if e.exitNode != "" {
-		err := client.SelectExitNode(e.exitNode)
+	if exitNode := e.configuredExitNode(); exitNode != "" {
+		err := client.SelectExitNode(exitNode)
 		if err == nil {
 			e.setExitNodeWarning("")
 			return
 		}
 		if errors.Is(err, embed.ErrNotExitNode) {
-			warning = "configured exit_node " + e.exitNode + " is not an exit node offered to this peer, using no exit node"
+			warning = "exit node " + exitNode + " is not an exit node offered to this peer, using no exit node"
 		} else {
-			warning = "select exit node " + e.exitNode + ": " + err.Error()
+			warning = "select exit node " + exitNode + ": " + err.Error()
 		}
 	}
 	e.setExitNodeWarning(warning)
@@ -202,11 +206,12 @@ func (e *Endpoint) setExitNodeWarning(warning string) {
 // hasStrayExitNode reports whether the route manager has an exit node selected
 // that is not the configured one.
 func (e *Endpoint) hasStrayExitNode(snapshot *routeSnapshot, selected map[string]struct{}) bool {
+	exitNode := e.configuredExitNode()
 	for netID := range snapshot.exitNodes {
 		if _, isSelected := selected[netID]; !isSelected {
 			continue
 		}
-		if e.exitNode == "" || netID != e.exitNode && netID != e.exitNode+exitNodeV6Suffix {
+		if exitNode == "" || netID != exitNode && netID != exitNode+exitNodeV6Suffix {
 			return true
 		}
 	}

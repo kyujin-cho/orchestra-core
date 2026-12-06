@@ -986,6 +986,19 @@ func (c *CommandClient) SubscribeTailscaleStatus(handler TailscaleStatusHandler)
 	return session, nil
 }
 
+func (c *CommandClient) SubscribeNetBirdStatus(handler NetBirdStatusHandler) (*NetBirdStatusSubscription, error) {
+	session := new(NetBirdStatusSubscription)
+	err := subscribeStatus(c, &session.streamSession, "netbird status", func(ctx context.Context, client daemon.StartedServiceClient) (grpc.ServerStreamingClient[daemon.NetBirdStatusUpdate], error) {
+		return client.SubscribeNetBirdStatus(ctx, &emptypb.Empty{})
+	}, func(update *daemon.NetBirdStatusUpdate) {
+		handler.OnStatusUpdate(netBirdStatusUpdateFromGRPC(update))
+	}, handler.OnError)
+	if err != nil {
+		return nil, err
+	}
+	return session, nil
+}
+
 func (c *CommandClient) SubscribeUSBIPServerStatus(handler USBIPServerStatusHandler) (*USBIPServerStatusSubscription, error) {
 	session := new(USBIPServerStatusSubscription)
 	err := subscribeStatus(c, &session.streamSession, "usbip server status", func(ctx context.Context, client daemon.StartedServiceClient) (grpc.ServerStreamingClient[daemon.USBIPServerStatusUpdate], error) {
@@ -1130,6 +1143,50 @@ func (c *CommandClient) TailscaleReauthenticate(endpointTag string) error {
 	})
 	if err != nil {
 		return E.Cause(err, "tailscale reauthenticate")
+	}
+	return nil
+}
+
+// SetNetBirdExitNode selects the exit node netID (from
+// NetBirdEndpointStatus.AvailableExitNodes) on the netbird endpoint, or none
+// when netID is empty.
+func (c *CommandClient) SetNetBirdExitNode(endpointTag string, netID string) error {
+	_, err := callWithResult(c, func(ctx context.Context, client daemon.StartedServiceClient) (*emptypb.Empty, error) {
+		return client.SetNetBirdExitNode(ctx, &daemon.SetNetBirdExitNodeRequest{
+			EndpointTag: endpointTag,
+			NetID:       netID,
+		})
+	})
+	if err != nil {
+		return E.Cause(err, "set netbird exit node")
+	}
+	return nil
+}
+
+// NetBirdSubmitJWT hands a fresh JWT from the app's SSO login to the netbird
+// endpoint: it extends the session when connected, and logs in again when the
+// endpoint needs a login.
+func (c *CommandClient) NetBirdSubmitJWT(endpointTag string, jwtToken string) error {
+	_, err := callWithResult(c, func(ctx context.Context, client daemon.StartedServiceClient) (*emptypb.Empty, error) {
+		return client.NetBirdSubmitJWT(ctx, &daemon.NetBirdSubmitJWTRequest{
+			EndpointTag: endpointTag,
+			JwtToken:    jwtToken,
+		})
+	})
+	if err != nil {
+		return E.Cause(err, "netbird submit jwt")
+	}
+	return nil
+}
+
+func (c *CommandClient) NetBirdLogout(endpointTag string) error {
+	_, err := callWithResult(c, func(ctx context.Context, client daemon.StartedServiceClient) (*emptypb.Empty, error) {
+		return client.NetBirdLogout(ctx, &daemon.NetBirdLogoutRequest{
+			EndpointTag: endpointTag,
+		})
+	})
+	if err != nil {
+		return E.Cause(err, "netbird logout")
 	}
 	return nil
 }
