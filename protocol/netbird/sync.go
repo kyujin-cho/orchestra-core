@@ -36,8 +36,10 @@ type routeState struct {
 	lastCollisionLog string
 }
 
-// PreferredAddress reports whether address belongs to NetBird: the overlay,
-// the selected static routes (an exit node's default route only when it is the
+// PreferredAddress reports whether address belongs to NetBird: the exact
+// overlay address of a NetBird peer in the network map (not the whole overlay
+// prefix, see decision D10), NetBird's resolver address, the selected static
+// routes (an exit node's default route only when it is the
 // configured exit_node and selected, D5), and the addresses NetBird's resolver
 // returned for selected domain routes. It never matches 192.0.2.0/32.
 func (e *Endpoint) PreferredAddress(metadata *adapter.InboundContext, address netip.Addr) bool {
@@ -95,6 +97,16 @@ func (e *Endpoint) Routes() ([]embed.RouteInfo, error) {
 	return client.Routes()
 }
 
+// LocalAddress returns this peer's overlay address with its prefix length
+// (for example "100.92.17.5/16"), or "" when the endpoint is not connected.
+func (e *Endpoint) LocalAddress() string {
+	client, err := e.connectedClient()
+	if err != nil {
+		return ""
+	}
+	return client.CachedStatus().LocalPeerState.IP
+}
+
 // syncRoutes runs on every status tick while the client is up. On a new
 // network map revision it applies the exit node policy and rebuilds the
 // snapshot; it also rebuilds when the route selection changed. It is cheap
@@ -134,6 +146,9 @@ func (e *Endpoint) syncRoutes(client *embed.Client) {
 		exitNode:            e.exitNode,
 		disableClientRoutes: e.disableClientRoutes,
 	}
+	if dnsAddress, loaded := client.DNSAddress(); loaded {
+		input.dnsAddress = dnsAddress.Addr()
+	}
 	if selectionKnown {
 		input.selected = selected
 	}
@@ -143,7 +158,7 @@ func (e *Endpoint) syncRoutes(client *embed.Client) {
 	state.dynamic.prune(snapshot.domainRoutes)
 	state.revision = revision
 	state.selectionKey = selectionKey
-	e.logger.Debug("netbird routes updated: overlay [", joinPrefixes(snapshot.overlay), "], routes [", joinPrefixes(snapshot.routes), "], domain routes ", len(snapshot.domainRoutes))
+	e.logger.Debug("netbird routes updated: ", len(snapshot.peerAddresses), " peer addresses in [", joinPrefixes(snapshot.overlay), "], resolver ", input.dnsAddress.String(), ", routes [", joinPrefixes(snapshot.routes), "], domain routes ", len(snapshot.domainRoutes))
 	e.checkCollisions(snapshot)
 }
 

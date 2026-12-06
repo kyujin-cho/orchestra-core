@@ -344,6 +344,20 @@ func TestIntegrationPreferredRoutes(t *testing.T) {
 	for _, address := range []string{"1.1.1.1", "8.8.8.8", "192.0.2.0", "2606:4700:4700::1111"} {
 		require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr(address)), address)
 	}
+	// Only NetBird peers' exact addresses and the resolver are preferred,
+	// not the whole overlay /16 (D10). The harness account uses a /16.
+	overlay := netip.PrefixFrom(peerAddress, 16).Masked()
+	resolver := overlay.Addr().As4()
+	resolver[2], resolver[3] = 255, 254
+	require.True(t, endpoint.PreferredAddress(nil, netip.AddrFrom4(resolver)), "NetBird's resolver address")
+	ownAddress := netip.MustParsePrefix(endpointAddress(t, endpoint)).Addr()
+	stranger := overlay.Addr().As4()
+	stranger[2], stranger[3] = 77, 77
+	strangerAddress := netip.AddrFrom4(stranger)
+	require.NotEqual(t, peerAddress, strangerAddress)
+	require.NotEqual(t, ownAddress, strangerAddress)
+	require.False(t, endpoint.PreferredAddress(nil, strangerAddress), "an address inside the NetBird /16 that is no NetBird peer")
+	require.False(t, endpoint.PreferredAddress(nil, ownAddress), "this peer's own address")
 	require.True(t, endpoint.PreferredDomain(nil, "harness-echo-peer.netbird.selfhosted"))
 	require.False(t, endpoint.PreferredDomain(nil, "example.com"))
 	require.Empty(t, endpoint.CollisionWarning())
@@ -386,6 +400,15 @@ func TestIntegrationPreferredRoutes(t *testing.T) {
 			!hasLogLine(lines, "outbound/direct[direct]", "outbound connection to "+subnetDestination.String()) &&
 			!hasLogLine(lines, "endpoint/netbird[nb]", "outbound connection to "+localEcho.String())
 	}, 10*time.Second, 200*time.Millisecond, "overlay and routed-subnet connections must go to nb, the rest to direct")
+}
+
+// endpointAddress returns the endpoint's own overlay address with its prefix
+// length.
+func endpointAddress(t *testing.T, endpoint *netbird.Endpoint) string {
+	t.Helper()
+	address := endpoint.LocalAddress()
+	require.NotEmpty(t, address)
+	return address
 }
 
 func hasLogLine(lines []string, tag string, message string) bool {

@@ -58,7 +58,7 @@ type NetBirdEndpointOptions struct {
 	// this one.
 	ExitNode string `json:"exit_node,omitempty"`
 	// DisableClientRoutes ignores the network routes management offers: only
-	// the overlay network matches preferred_by.
+	// NetBird peers and the NetBird resolver match preferred_by.
 	DisableClientRoutes bool `json:"disable_client_routes,omitempty"`
 }
 

@@ -85,15 +85,33 @@ func requireAddresses(t *testing.T, snapshot *routeSnapshot, expected bool, addr
 	}
 }
 
-func TestSnapshotOverlay(t *testing.T) {
+func TestSnapshotPeerAddresses(t *testing.T) {
 	t.Parallel()
-	snapshot := buildSnapshot(snapshotInput{networkMap: testNetworkMap(t)})
+	dnsAddress := netip.MustParseAddr("100.92.255.254")
+	snapshot := buildSnapshot(snapshotInput{networkMap: testNetworkMap(t), dnsAddress: dnsAddress})
 	require.Equal(t, []netip.Prefix{netip.MustParsePrefix("100.92.0.0/16"), netip.MustParsePrefix("fd00:1234:5678::/64")}, snapshot.overlay)
-	requireAddresses(t, snapshot, true, "100.92.17.5", "100.92.255.254", "100.92.1.1", "fd00:1234:5678::1", "fd00:1234:5678::ffff")
-	requireAddresses(t, snapshot, false, "100.93.0.1", "100.64.0.1", "8.8.8.8", "fd00:1234:5679::1", "192.0.2.0")
+	require.Equal(t, []netip.Addr{
+		netip.MustParseAddr("100.92.1.1"), netip.MustParseAddr("100.92.1.2"), netip.MustParseAddr("fd00:1234:5678::1"),
+	}, snapshot.peerAddresses, "online and offline peers' overlay host addresses, not their routed prefixes")
+	// Exact peer addresses (online and offline) and the resolver match.
+	requireAddresses(t, snapshot, true, "100.92.1.1", "100.92.1.2", "fd00:1234:5678::1", "100.92.255.254", "::ffff:100.92.1.1")
+	// Nothing else inside the NetBird /16 or /64 does (D10): a Tailscale
+	// peer at such an address must not be captured by preferred_by nb.
+	requireAddresses(t, snapshot, false, "100.92.1.3", "100.92.0.0", "100.92.200.1", "fd00:1234:5678::2", "fd00:1234:5678::ffff")
+	// This peer's own address is not preferred.
+	requireAddresses(t, snapshot, false, "100.92.17.5", "fd00:1234:5678::5")
+	// A routing peer's AllowedIps prefix is not a peer address.
+	requireAddresses(t, snapshot, false, "10.10.0.1")
+	requireAddresses(t, snapshot, false, "100.93.0.1", "100.64.0.1", "8.8.8.8", "192.0.2.0")
 	require.Equal(t, uint64(7), snapshot.serial)
 
-	// Without a v6 overlay address only the v4 prefix is preferred.
+	// Without the resolver address only the peers match.
+	snapshot = buildSnapshot(snapshotInput{networkMap: testNetworkMap(t)})
+	requireAddresses(t, snapshot, false, "100.92.255.254")
+	requireAddresses(t, snapshot, true, "100.92.1.1")
+
+	// Without a v6 overlay address v6 peer addresses are not overlay
+	// addresses.
 	networkMap := testNetworkMap(t)
 	networkMap.PeerConfig.AddressV6 = nil
 	snapshot = buildSnapshot(snapshotInput{networkMap: networkMap})
@@ -102,10 +120,10 @@ func TestSnapshotOverlay(t *testing.T) {
 
 	// No map content, no matches.
 	snapshot = buildSnapshot(snapshotInput{networkMap: &mgmProto.NetworkMap{}})
-	requireAddresses(t, snapshot, false, "100.92.17.5")
+	requireAddresses(t, snapshot, false, "100.92.1.1")
 	require.False(t, snapshot.matchDomain("phone.netbird.cloud"))
 	var nilSnapshot *routeSnapshot
-	require.False(t, nilSnapshot.containsAddress(netip.MustParseAddr("100.92.17.5")))
+	require.False(t, nilSnapshot.containsAddress(netip.MustParseAddr("100.92.1.1")))
 	require.False(t, nilSnapshot.matchDomain("phone.netbird.cloud"))
 }
 
@@ -217,8 +235,8 @@ func TestSnapshotDisableClientRoutes(t *testing.T) {
 	})
 	require.Empty(t, snapshot.routes)
 	require.Empty(t, snapshot.domainRoutes)
-	requireAddresses(t, snapshot, true, "100.92.17.5", "fd00:1234:5678::1")
-	requireAddresses(t, snapshot, false, "10.10.0.1", "8.8.8.8")
+	requireAddresses(t, snapshot, true, "100.92.1.1", "fd00:1234:5678::1")
+	requireAddresses(t, snapshot, false, "10.10.0.1", "8.8.8.8", "100.92.1.3")
 	require.False(t, snapshot.matchDomain("app.example.com"))
 	// The DNS zones stay: NetBird still answers them.
 	require.True(t, snapshot.matchDomain("peer.netbird.cloud"))
@@ -338,10 +356,11 @@ func TestDynamicAddresses(t *testing.T) {
 func TestPreferredMethodsUseSnapshot(t *testing.T) {
 	t.Parallel()
 	endpoint := &Endpoint{}
-	require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("100.92.17.5")))
+	require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("100.92.1.1")))
 	require.False(t, endpoint.PreferredDomain(nil, "peer.netbird.cloud"))
 	endpoint.routes.snapshot.Store(buildSnapshot(snapshotInput{networkMap: testNetworkMap(t, staticRoute("lan", "10.10.0.0/16", testRouterKey))}))
-	require.True(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("::ffff:100.92.17.5")))
+	require.True(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("::ffff:100.92.1.1")))
+	require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("100.92.1.3")), "inside the NetBird /16 but not a NetBird peer")
 	require.True(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("10.10.9.9")))
 	require.False(t, endpoint.PreferredAddress(nil, netip.MustParseAddr("1.1.1.1")))
 	require.True(t, endpoint.PreferredDomain(nil, "peer.netbird.cloud"))

@@ -42,8 +42,13 @@ type snapshotInput struct {
 	// exitNode is the configured exit node NetID (D5). An exit node route
 	// enters PreferredAddress only when it is this one and it is selected.
 	exitNode string
-	// disableClientRoutes drops every route: only the overlay remains.
+	// disableClientRoutes drops every route: only the overlay peers and the
+	// resolver remain.
 	disableClientRoutes bool
+	// dnsAddress is NetBird's own resolver (embed.Client.DNSAddress, the
+	// overlay network's last usable IP), which PreferredAddress matches so
+	// that DNS sent to it goes through the endpoint. Invalid when unknown.
+	dnsAddress netip.Addr
 }
 
 // domainRoute is a selected domain route, keyed by NetID in the snapshot. The
@@ -59,12 +64,17 @@ type domainRoute struct {
 type routeSnapshot struct {
 	revision uint64
 	serial   uint64
-	// overlay holds the v4 overlay prefix and the v6 one when assigned.
+	// overlay holds the v4 overlay prefix and the v6 one when assigned. It
+	// only tells peer addresses from routed prefixes in AllowedIps: it is
+	// never matched as a whole (D10).
 	overlay []netip.Prefix
+	// peerAddresses holds the overlay host addresses (/32, /128) of the
+	// NetBird peers in the map, online and offline.
+	peerAddresses []netip.Addr
 	// routes holds the selected static routes, an exit node's default
 	// route included when it is configured and selected.
 	routes []netip.Prefix
-	// addresses is overlay plus routes.
+	// addresses is peerAddresses, the resolver address and routes.
 	addresses *netipx.IPSet
 	// domains matches the peer zone, custom zones, match-domain nameserver
 	// groups and selected domain routes. nil when there are none.
@@ -72,7 +82,7 @@ type routeSnapshot struct {
 	// domainRoutes holds the selected domain routes by NetID.
 	domainRoutes map[string]domainRoute
 	// hostAddresses holds this peer's overlay addresses (selfAddresses) and
-	// every peer's overlay host address, for collision detection (D10).
+	// peerAddresses, for collision detection (D10).
 	hostAddresses []netip.Addr
 	selfAddresses []netip.Addr
 	// exitNodes holds the NetIDs of every exit node route in the map.
@@ -80,7 +90,7 @@ type routeSnapshot struct {
 }
 
 func (s *routeSnapshot) containsAddress(address netip.Addr) bool {
-	return s != nil && s.addresses != nil && s.addresses.Contains(address)
+	return s != nil && s.addresses != nil && s.addresses.Contains(address.Unmap())
 }
 
 func (s *routeSnapshot) matchDomain(name string) bool {
@@ -92,11 +102,20 @@ func (s *routeSnapshot) matchDomain(name string) bool {
 }
 
 // buildSnapshot builds the PreferredAddress and PreferredDomain sets from a
-// network map, following research/05 §2.7: the overlay, the selected static
+// network map, following research/05 §2.7 and decision D10: the exact overlay
+// addresses of the NetBird peers and NetBird's resolver, the selected static
 // routes (minus routes this peer serves, minus exit nodes that are not the
 // configured and selected one, nothing with DisableClientRoutes), and the
 // domain suffixes the NetBird resolver answers for. The domain route
 // placeholder 192.0.2.0/32 is never inserted.
+//
+// The overlay prefix itself is not preferred: preferred_by rules are
+// evaluated in rule order, not by longest prefix, so a NetBird /16 inside
+// 100.64.0.0/10 would capture every Tailscale peer that happens to fall into
+// it. Offline peers are included: their addresses are still NetBird's, and a
+// dial to them should fail in NetBird rather than leak to another outbound.
+// This peer's own address is not: nothing is dialed to it through the
+// endpoint (it is only used for collision detection).
 func buildSnapshot(input snapshotInput) *routeSnapshot {
 	networkMap := input.networkMap
 	snapshot := &routeSnapshot{
@@ -130,10 +149,16 @@ func buildSnapshot(input snapshotInput) *routeSnapshot {
 				if prefix.Bits() != address.BitLen() || !prefixesContain(snapshot.overlay, address) {
 					continue
 				}
-				snapshot.hostAddresses = append(snapshot.hostAddresses, address)
+				if containsAddr(snapshot.selfAddresses, address) {
+					continue
+				}
+				snapshot.peerAddresses = append(snapshot.peerAddresses, address)
 			}
 		}
 	}
+	slices.SortFunc(snapshot.peerAddresses, netip.Addr.Compare)
+	snapshot.peerAddresses = slices.Compact(snapshot.peerAddresses)
+	snapshot.hostAddresses = append(snapshot.hostAddresses, snapshot.peerAddresses...)
 	slices.SortFunc(snapshot.hostAddresses, netip.Addr.Compare)
 	snapshot.hostAddresses = slices.Compact(snapshot.hostAddresses)
 
@@ -167,8 +192,11 @@ func buildSnapshot(input snapshotInput) *routeSnapshot {
 		}
 	}
 	var builder netipx.IPSetBuilder
-	for _, prefix := range snapshot.overlay {
-		builder.AddPrefix(prefix)
+	for _, address := range snapshot.peerAddresses {
+		builder.Add(address)
+	}
+	if input.dnsAddress.IsValid() {
+		builder.Add(input.dnsAddress.Unmap())
 	}
 	seenRoutes := make(map[netip.Prefix]struct{})
 	for _, route := range networkMap.GetRoutes() {
