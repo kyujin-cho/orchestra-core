@@ -252,6 +252,8 @@ github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206172154-891a6c516b5f h1
 github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206172154-891a6c516b5f/go.mod h1:4ODO5ob2zPPvQoVPDbi6Ur9nPmTiSm97GQMDVvGikvc=
 github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206173702-d9dbc451c159 h1:EbtnDNMywFw7ht3X5Cgxrspb0tXI0wvxA4GHvio5UW4=
 github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206173702-d9dbc451c159/go.mod h1:4ODO5ob2zPPvQoVPDbi6Ur9nPmTiSm97GQMDVvGikvc=
+github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206181804-b959644a1adb h1:hre8oAK88OtFCPq2YlhVFWhh5mP/jOXNqPvF9zKMTBM=
+github.com/kyujin-cho/orchestra-netbird v0.84.2-0.20261206181804-b959644a1adb/go.mod h1:4ODO5ob2zPPvQoVPDbi6Ur9nPmTiSm97GQMDVvGikvc=
 github.com/lib/pq v1.12.3 h1:tTWxr2YLKwIvK90ZXEw8GP7UFHtcbTtty8zsI+YjrfQ=
 github.com/lib/pq v1.12.3/go.mod h1:/p+8NSbOcwzAEI7wiMXFlgydTwcgTr3OSKMsD2BitpA=
 github.com/libdns/libdns v0.2.2 h1:O6ws7bAfRPaBsgAYt8MDe2HcNBGC29hkZ9MX2eUSX3s=

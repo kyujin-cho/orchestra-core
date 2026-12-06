@@ -17,6 +17,9 @@
 // "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, and
 // with NBH_ROUTES "ROUTES <subnet> <subnet-netid> <exit-netid>" once the
 // routes exist. It runs until stdin is closed.
+//
+// TestRecordFixtures (record_test.go) records the SyncResponse fixtures in
+// ../fixtures instead; see ../fixtures/README.md.
 package sbharness
 
 import (
@@ -103,7 +106,7 @@ func TestServe(t *testing.T) {
 	if delay > 0 {
 		time.Sleep(delay)
 	}
-	accountManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
+	accountManager, _ := startManagement(t, signalAddr, mgmtAddr, storeSQL)
 	fmt.Fprintln(os.Stderr, "harness: management listening on", mgmtAddr)
 
 	wgPort := 0
@@ -257,7 +260,7 @@ func createRoutes(accountManager *mgmt.DefaultAccountManager, echo *embed.Client
 }
 
 // startManagement mirrors startManagementWithManager in client/embed/embed_test.go.
-func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string) *mgmt.DefaultAccountManager {
+func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string) (*mgmt.DefaultAccountManager, permissions.Manager) {
 	t.Helper()
 	cfg := &config.Config{
 		Stuns:      []*config.Host{},
@@ -309,5 +312,5 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	mgmtProto.RegisterManagementServiceServer(s, mgmtServer)
 	go func() { _ = s.Serve(lis) }()
 	t.Cleanup(s.Stop)
-	return accountManager
+	return accountManager, permissionsManager
 }
