@@ -1,0 +1,64 @@
+package option
+
+// NetBirdEndpointOptions configures the netbird endpoint, which joins a NetBird
+// network through the NetBird fork's embeddable client (client/embed) running
+// in userspace netstack mode.
+//
+// DialerOptions is embedded so the JSON shape matches the other endpoints, but
+// the embedded client opens its management, signal, relay and WireGuard
+// sockets itself and cannot honour any dialer field: the endpoint rejects every
+// non-empty dialer field at construction.
+//
+// There is deliberately no state_path: the embedded client keeps its state in
+// memory in netstack mode, which is what the endpoint wants on every platform.
+type NetBirdEndpointOptions struct {
+	DialerOptions
+	// ManagementURL is the NetBird management server. Empty uses NetBird's
+	// default (https://api.netbird.io:443).
+	ManagementURL string `json:"management_url,omitempty"`
+	// SetupKey, JWTToken and PrivateKey are the credentials. Exactly one of
+	// them is required.
+	SetupKey   string `json:"setup_key,omitempty"`
+	JWTToken   string `json:"jwt_token,omitempty"`
+	PrivateKey string `json:"private_key,omitempty"`
+	// DeviceName is the peer name reported to management. Empty uses the
+	// platform device name, then the host name.
+	DeviceName string `json:"device_name,omitempty"`
+	// ConfigPath is the NetBird config file (WireGuard key, peer config),
+	// resolved against the working directory. Empty uses netbird/config.json.
+	ConfigPath string `json:"config_path,omitempty"`
+	// BlockInbound blocks inbound connections from NetBird peers. Omitted
+	// means true; see BlockInboundEnabled.
+	BlockInbound *bool `json:"block_inbound,omitempty"`
+	DisableIPv6  bool  `json:"disable_ipv6,omitempty"`
+	// LazyConnection overrides management's lazy connection feature flag.
+	// Omitted follows management.
+	LazyConnection *bool `json:"lazy_connection,omitempty"`
+	// MTU of the tunnel interface, 576..8192. Zero keeps the config file's
+	// value, else NetBird's default of 1280.
+	MTU uint16 `json:"mtu,omitempty"`
+	// WireguardPort is the WireGuard listen port. Omitted uses NetBird's
+	// default (51820, falling back to a random port); 0 picks a random port.
+	WireguardPort *uint16 `json:"wireguard_port,omitempty"`
+	// LogLevel is the NetBird log level (panic, fatal, error, warn, info,
+	// debug, trace). NetBird logs are forwarded to the sing-box logger. Empty
+	// uses info.
+	LogLevel string `json:"log_level,omitempty"`
+	// OSName and OSVersion are reported to management for posture checks.
+	// The embedded client cannot detect them on iOS, where the platform
+	// supplies them; these fields override that.
+	OSName    string `json:"os_name,omitempty"`
+	OSVersion string `json:"os_version,omitempty"`
+	// AcceptDefaultResolvers lets the netbird DNS server answer every domain
+	// when management configures a primary nameserver group (decision D6).
+	AcceptDefaultResolvers bool `json:"accept_default_resolvers,omitempty"`
+	// ExitNode is the network ID of the NetBird exit node to use. Empty uses
+	// none (decision D5).
+	ExitNode string `json:"exit_node,omitempty"`
+}
+
+// BlockInboundEnabled reports whether inbound connections from NetBird peers
+// are blocked, which is the default.
+func (o NetBirdEndpointOptions) BlockInboundEnabled() bool {
+	return o.BlockInbound == nil || *o.BlockInbound
+}
