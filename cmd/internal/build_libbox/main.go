@@ -43,11 +43,19 @@ func main() {
 	}
 }
 
+// netbirdVersion is the version the embedded NetBird client reports to its
+// management server: the NetBird release the fork is based on, plus a suffix
+// that identifies this build.
+const netbirdVersion = "0.84.1-orchestra"
+
 var (
-	sharedFlags []string
-	debugFlags  []string
-	sharedTags  []string
-	darwinTags  []string
+	sharedFlags     []string
+	debugFlags      []string
+	appleFlags      []string
+	appleDebugFlags []string
+	sharedTags      []string
+	darwinTags      []string
+	netbirdTags     []string
 	// memcTags    []string
 	notMemcTags []string
 	debugTags   []string
@@ -60,13 +68,23 @@ func init() {
 	if err != nil {
 		currentTag = "unknown"
 	}
+	netbirdLinkerFlags := " -X github.com/netbirdio/netbird/version.version=" + netbirdVersion
+	appleFlags = append(appleFlags, sharedFlags...)
+	appleDebugFlags = append(appleDebugFlags, sharedFlags...)
 	sharedFlags = append(sharedFlags, "-ldflags", build_shared.LinkerFlags(currentTag, false))
 	debugFlags = append(debugFlags, "-ldflags", build_shared.LinkerFlags(currentTag, true))
+	appleFlags = append(appleFlags, "-ldflags", build_shared.LinkerFlags(currentTag, false)+netbirdLinkerFlags)
+	appleDebugFlags = append(appleDebugFlags, "-ldflags", build_shared.LinkerFlags(currentTag, true)+netbirdLinkerFlags)
 
 	sharedTags = append(sharedTags, "with_quic", "with_wireguard", "with_utls", "with_naive_outbound", "with_clash_api", "with_usbip", "with_openvpn", "with_openconnect", "badlinkname", "tfogo_checklinkname0")
 	darwinTags = append(darwinTags, "with_dhcp", "grpcnotrace")
 	// memcTags = append(memcTags, "with_tailscale")
 	sharedTags = append(sharedTags, "with_tailscale", "ts_omit_logtail", "ts_omit_ssh", "ts_omit_drive", "ts_omit_taildrop", "ts_omit_webclient", "ts_omit_doctor", "ts_omit_capture", "ts_omit_kube", "ts_omit_aws", "ts_omit_synology", "ts_omit_bird")
+	// NetBird embedded client, Apple only. The nb_omit_* tags drop client
+	// features an embedded client does not need (see client/embed/BUILD_TAGS.md
+	// in the NetBird fork). Never add with_gvisor: NetBird already links
+	// gvisor.dev/gvisor, and with_gvisor would add sing-tun's second copy.
+	netbirdTags = append(netbirdTags, "with_netbird", "nb_omit_acme", "nb_omit_vnc", "nb_omit_ssh", "nb_omit_capture", "nb_omit_metrics", "nb_omit_tpm", "nb_omit_socks5", "nb_omit_rosenpass")
 	notMemcTags = append(notMemcTags, "with_low_memory")
 	debugTags = append(debugTags, "debug")
 }
@@ -213,12 +231,12 @@ func buildApple() {
 	//}
 
 	if !debugEnabled {
-		args = append(args, sharedFlags...)
+		args = append(args, appleFlags...)
 	} else {
-		args = append(args, debugFlags...)
+		args = append(args, appleDebugFlags...)
 	}
 
-	tags := append(sharedTags, darwinTags...)
+	tags := append(append(sharedTags, darwinTags...), netbirdTags...)
 	//if withTailscale {
 	//	tags = append(tags, memcTags...)
 	//}
