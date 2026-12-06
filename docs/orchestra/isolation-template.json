@@ -1,0 +1,120 @@
+{
+  "log": {
+    "level": "info",
+    "timestamp": true
+  },
+  "dns": {
+    "servers": [
+      {
+        "type": "local",
+        "tag": "local"
+      },
+      {
+        "type": "tailscale",
+        "tag": "ts-dns",
+        "endpoint": "ts",
+        "accept_default_resolvers": false
+      }
+    ],
+    "rules": [
+      {
+        "inbound": ["ts", "nb", "wg"],
+        "action": "reject"
+      },
+      {
+        "preferred_by": ["ts-dns"],
+        "action": "route",
+        "server": "ts-dns"
+      }
+    ],
+    "final": "local"
+  },
+  "inbounds": [
+    {
+      "type": "tun",
+      "tag": "tun-in",
+      "address": ["172.19.0.1/30", "fdfe:dcba:9876::1/126"],
+      "mtu": 1280,
+      "auto_route": true
+    }
+  ],
+  "endpoints": [
+    {
+      "type": "netbird",
+      "tag": "nb",
+      "management_url": "https://netbird.company.example",
+      "setup_key": "00000000-0000-0000-0000-000000000000",
+      "device_name": "iphone-orchestra",
+      "config_path": "netbird/config.json",
+      "block_inbound": true,
+      "mtu": 1280
+    },
+    {
+      "type": "tailscale",
+      "tag": "ts",
+      "state_directory": "tailscale",
+      "hostname": "iphone-orchestra",
+      "accept_routes": true
+    },
+    {
+      "type": "wireguard",
+      "tag": "wg",
+      "address": ["10.100.0.2/32"],
+      "private_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "mtu": 1280,
+      "peers": [
+        {
+          "address": "wg.personal.example",
+          "port": 51820,
+          "public_key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+          "allowed_ips": ["10.1.0.0/16"]
+        }
+      ]
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "rules": [
+      {
+        "inbound": ["ts", "nb", "wg"],
+        "action": "reject",
+        "method": "drop"
+      },
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "dns",
+        "action": "hijack-dns"
+      },
+      {
+        "network": "icmp",
+        "ip_cidr": ["100.92.0.0/16"],
+        "action": "reject"
+      },
+      {
+        "preferred_by": ["nb"],
+        "action": "route",
+        "outbound": "nb"
+      },
+      {
+        "preferred_by": ["ts"],
+        "action": "route",
+        "outbound": "ts"
+      },
+      {
+        "preferred_by": ["wg"],
+        "action": "route",
+        "outbound": "wg"
+      }
+    ],
+    "final": "direct",
+    "default_domain_resolver": "local",
+    "auto_detect_interface": true
+  }
+}
