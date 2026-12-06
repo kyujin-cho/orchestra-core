@@ -26,14 +26,12 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 	"golang.zx2c4.com/wireguard/wgctrl/wgtypes"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/netbirdio/netbird/client/system"
 	nbdns "github.com/netbirdio/netbird/dns"
-	"github.com/netbirdio/netbird/management/internals/modules/reverseproxy/service"
 	"github.com/netbirdio/netbird/management/internals/modules/zones"
 	zonesManager "github.com/netbirdio/netbird/management/internals/modules/zones/manager"
 	"github.com/netbirdio/netbird/management/internals/modules/zones/records"
@@ -245,11 +243,6 @@ func newRecorder(t *testing.T, storeSQL string) *recorder {
 	mgmtAddr := reserve.Addr().String()
 	require.NoError(t, reserve.Close())
 	accounts, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
-	// Peer address changes reload the reverse proxy services targeting the
-	// peer; the recorded accounts have none.
-	services := service.NewMockManager(gomock.NewController(t))
-	services.EXPECT().GetServiceIDByTargetID(gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).AnyTimes()
-	accounts.SetServiceManager(services)
 	return &recorder{t: t, accounts: accounts, permissions: permissionsManager, mgmtAddr: mgmtAddr}
 }
 

@@ -61,6 +61,13 @@ func TestEmbedOptionsMapping(t *testing.T) {
 	require.Equal(t, "https://netbird.example.com:443", embedOptions.ManagementURL)
 }
 
+func TestValidateOptionsJWTFromPlatform(t *testing.T) {
+	t.Parallel()
+	require.NoError(t, validateOptions(option.NetBirdEndpointOptions{JWTFromPlatform: true}))
+	require.NoError(t, validateOptions(option.NetBirdEndpointOptions{JWTFromPlatform: true, SetupKey: "a"}))
+	require.ErrorContains(t, validateOptions(option.NetBirdEndpointOptions{JWTFromPlatform: true, SetupKey: "a", JWTToken: "b"}), "only one of")
+}
+
 func TestValidateOptions(t *testing.T) {
 	t.Parallel()
 	for _, testCase := range []struct {

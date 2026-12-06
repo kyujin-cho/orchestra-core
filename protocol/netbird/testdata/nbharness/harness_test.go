@@ -21,6 +21,13 @@
 //	                 route for routedName (NetID routedID) via the echo peer,
 //	                 which answers it with routedAddress on the DNS forwarder
 //	                 ports in place of NetBird's forwarder.
+//	NBH_LOGIN_EXPIRATION  when set (a duration), the account's peer login
+//	                 expiration is enabled with it, so peers registered with
+//	                 a JWT get a session deadline that a JWT can extend
+//
+// Management accepts the JWT "nbh-valid-jwt" (testJWT) as the account's
+// regular user and rejects every other JWT, standing in for an identity
+// provider.
 //
 // Output (stdout): "MGMT <url>" as soon as the port is known, then
 // "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, with
@@ -35,6 +42,7 @@ package sbharness
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -45,6 +53,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/otel"
 	"go.uber.org/mock/gomock"
@@ -60,6 +69,7 @@ import (
 	"github.com/netbirdio/netbird/management/internals/controllers/peerliveness/peerlivenesstest"
 	"github.com/netbirdio/netbird/management/internals/modules/peers"
 	"github.com/netbirdio/netbird/management/internals/modules/peers/ephemeral/manager"
+	"github.com/netbirdio/netbird/management/internals/modules/reverseproxy/service"
 	"github.com/netbirdio/netbird/management/internals/modules/zones"
 	zonesmanager "github.com/netbirdio/netbird/management/internals/modules/zones/manager"
 	"github.com/netbirdio/netbird/management/internals/modules/zones/records"
@@ -68,6 +78,7 @@ import (
 	nbgrpc "github.com/netbirdio/netbird/management/internals/shared/grpc"
 	mgmt "github.com/netbirdio/netbird/management/server"
 	"github.com/netbirdio/netbird/management/server/activity"
+	mgmtauth "github.com/netbirdio/netbird/management/server/auth"
 	nbcache "github.com/netbirdio/netbird/management/server/cache"
 	"github.com/netbirdio/netbird/management/server/groups"
 	"github.com/netbirdio/netbird/management/server/integrations/integrated_validator/validator"
@@ -78,6 +89,7 @@ import (
 	"github.com/netbirdio/netbird/management/server/telemetry"
 	"github.com/netbirdio/netbird/management/server/types"
 	"github.com/netbirdio/netbird/route"
+	nbauth "github.com/netbirdio/netbird/shared/auth"
 	"github.com/netbirdio/netbird/shared/management/domain"
 	mgmtProto "github.com/netbirdio/netbird/shared/management/proto"
 	sigProto "github.com/netbirdio/netbird/shared/signal/proto"
@@ -89,6 +101,12 @@ const (
 	testSetupKey  = "A2C8E62B-38F5-4553-B31E-DD66C696CEBB"
 	testAccountID = "bf1c8084-ba50-4ce7-9439-34653001fc3b"
 	testAdminID   = "edafee4e-63fb-11ec-90d6-0242ac120003"
+	testUserID    = "f4f6d672-63fb-11ec-90d6-0242ac120003"
+	// testJWT is the only JWT management accepts: it logs in (or extends
+	// the session) as the account's regular user. Management rejects any
+	// other JWT as invalid (InvalidArgument), as with a real identity
+	// provider.
+	testJWT = "nbh-valid-jwt"
 )
 
 const (
@@ -442,6 +460,19 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	settingsMockManager := settings.NewMockManager(ctrl)
 	// NBH_DNS: routing peer DNS resolution, see TestServe.
 	accountSettings := &types.Settings{RoutingPeerDNSResolutionEnabled: os.Getenv("NBH_DNS") != ""}
+	// NBH_LOGIN_EXPIRATION: SSO peers' sessions expire, see TestServe.
+	if value := os.Getenv("NBH_LOGIN_EXPIRATION"); value != "" {
+		expiration, err := time.ParseDuration(value)
+		require.NoError(t, err)
+		accountSettings.PeerLoginExpirationEnabled = true
+		accountSettings.PeerLoginExpiration = expiration
+		// Session extension reads the settings from the store.
+		storedSettings, err := testStore.GetAccountSettings(context.Background(), store.LockingStrengthNone, testAccountID)
+		require.NoError(t, err)
+		storedSettings.PeerLoginExpirationEnabled = true
+		storedSettings.PeerLoginExpiration = expiration
+		require.NoError(t, testStore.SaveAccountSettings(context.Background(), testAccountID, storedSettings))
+	}
 	settingsMockManager.EXPECT().GetSettings(gomock.Any(), gomock.Any(), gomock.Any()).Return(accountSettings, nil).AnyTimes()
 	settingsMockManager.EXPECT().GetExtraSettings(gomock.Any(), gomock.Any()).Return(&types.ExtraSettings{}, nil).AnyTimes()
 	groupsManager := groups.NewManagerMock()
@@ -451,14 +482,35 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	networkMapController := controller.NewController(context.Background(), testStore, metrics, updateManager, requestBuffer, mgmt.MockIntegratedValidator{}, settingsMockManager, "netbird.selfhosted", manager.NewEphemeralManager(testStore, peersManager), cfg, nil)
 	accountManager, err := mgmt.BuildManager(context.Background(), cfg, testStore, networkMapController, jobManager, nil, "", eventStore, nil, false, iv, metrics, settingsMockManager, permissionsManager, false, cacheStore, peerLiveness)
 	require.NoError(t, err)
+	// Peer address changes and peer deletion (a peer's logout) check the
+	// reverse proxy services targeting the peer; the harness has none.
+	services := service.NewMockManager(ctrl)
+	services.EXPECT().GetServiceIDByTargetID(gomock.Any(), gomock.Any(), gomock.Any()).Return("", nil).AnyTimes()
+	accountManager.SetServiceManager(services)
 	secretsManager, err := nbgrpc.NewTimeBasedAuthSecretsManager(updateManager, cfg.TURNConfig, cfg.Relay, settingsMockManager, groupsManager)
 	require.NoError(t, err)
-	mgmtServer, err := nbgrpc.NewServer(cfg, accountManager, settingsMockManager, jobManager, secretsManager, nil, nil, &mgmt.MockIntegratedValidator{}, networkMapController, nil, nil)
+	mgmtServer, err := nbgrpc.NewServer(cfg, accountManager, settingsMockManager, jobManager, secretsManager, nil, testAuthManager(), &mgmt.MockIntegratedValidator{}, networkMapController, nil, nil)
 	require.NoError(t, err)
 	mgmtProto.RegisterManagementServiceServer(s, mgmtServer)
 	go func() { _ = s.Serve(lis) }()
 	t.Cleanup(s.Stop)
 	return accountManager, permissionsManager
+}
+
+// testAuthManager stands in for the identity provider: it accepts testJWT
+// only.
+func testAuthManager() *mgmtauth.MockManager {
+	return &mgmtauth.MockManager{
+		ValidateAndParseTokenFunc: func(_ context.Context, value string) (nbauth.UserAuth, *jwt.Token, error) {
+			if value != testJWT {
+				return nbauth.UserAuth{}, nil, errors.New("not the harness JWT")
+			}
+			return nbauth.UserAuth{AccountId: testAccountID, UserId: testUserID}, nil, nil
+		},
+		EnsureUserAccessByJWTGroupsFunc: func(_ context.Context, userAuth nbauth.UserAuth, _ *jwt.Token) (nbauth.UserAuth, error) {
+			return userAuth, nil
+		},
+	}
 }
 
 // echoLogOutput sends the echo peer's NetBird logs to stderr (the harness
