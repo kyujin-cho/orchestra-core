@@ -1,0 +1,496 @@
+{
+  "netbirdConfig": {
+    "signal": {
+      "uri": "127.0.0.1:10000",
+      "protocol": "HTTP"
+    },
+    "relay": {
+      "urls": [
+        "127.0.0.1:1234"
+      ],
+      "tokenPayload": "REDACTED",
+      "tokenSignature": "REDACTED"
+    },
+    "metrics": {}
+  },
+  "peerConfig": {
+    "address": "100.64.10.5/16",
+    "sshConfig": {},
+    "fqdn": "phone.netbird.selfhosted",
+    "autoUpdate": {},
+    "addressV6": "/QASNFZ4AAAAAAAAAAAKBUA="
+  },
+  "sessionExpiresAt": "1970-01-01T00:00:00Z",
+  "NetworkMapEnvelope": {
+    "full": {
+      "serial": "39",
+      "peerConfig": {
+        "address": "100.64.10.5/16",
+        "sshConfig": {},
+        "fqdn": "phone.netbird.selfhosted",
+        "autoUpdate": {},
+        "addressV6": "/QASNFZ4AAAAAAAAAAAKBUA="
+      },
+      "network": {
+        "identifier": "af1c8024-ha40-4ce2-9418-34653101fc3c",
+        "netCidr": "100.64.0.0/16",
+        "netV6Cidr": "fd00:1234:5678::/64",
+        "serial": "39"
+      },
+      "accountSettings": {
+        "peerLoginExpirationEnabled": true,
+        "peerLoginExpirationNs": "86400000000000"
+      },
+      "dnsDomain": "netbird.selfhosted",
+      "customZoneDomain": "netbird.selfhosted.",
+      "peers": [
+        {
+          "wgPubKey": "bmJmaXh0dXJlL3Bob25lAAAAAAAAAAAAAAAAAAAAAAA=",
+          "ip": "ZEAKBQ==",
+          "ipv6": "/QASNFZ4AAAAAAAAAAAKBQ==",
+          "dnsLabel": "phone",
+          "agentVersion": "0.84.1",
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true
+        },
+        {
+          "wgPubKey": "bmJmaXh0dXJlL3JvdXRlci1iAAAAAAAAAAAAAAAAAAA=",
+          "ip": "ZEABAg==",
+          "ipv6": "/QASNFZ4AAAAAAAAAAABAg==",
+          "dnsLabel": "router-b",
+          "agentVersion": "0.84.1",
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true
+        },
+        {
+          "wgPubKey": "bmJmaXh0dXJlL3JvdXRlci1hAAAAAAAAAAAAAAAAAAA=",
+          "ip": "ZEABAQ==",
+          "ipv6": "/QASNFZ4AAAAAAAAAAABAQ==",
+          "dnsLabel": "router-a",
+          "agentVersion": "0.84.1",
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true
+        },
+        {
+          "wgPubKey": "bmJmaXh0dXJlL2xhcHRvcC1vZmZsaW5lAAAAAAAAAAA=",
+          "ip": "ZEACCQ==",
+          "ipv6": "/QASNFZ4AAAAAAAAAAACCQ==",
+          "dnsLabel": "laptop-offline",
+          "agentVersion": "0.84.1",
+          "addedWithSsoLogin": true,
+          "loginExpirationEnabled": true,
+          "lastLoginUnixNano": "1767225600000000000",
+          "supportsIpv6": true,
+          "supportsSourcePrefixes": true,
+          "loginExpired": true
+        }
+      ],
+      "routerPeerIndexes": [
+        2
+      ],
+      "policies": [
+        {
+          "protocol": "ALL",
+          "bidirectional": true,
+          "sourceGroupIds": [
+            ""
+          ],
+          "destinationGroupIds": [
+            ""
+          ]
+        },
+        {
+          "id": "fixtureid00000000010",
+          "protocol": "ALL",
+          "bidirectional": true,
+          "sourceGroupIds": [
+            "fixtureid00000000005"
+          ],
+          "destinationGroupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000011",
+          "protocol": "ALL",
+          "bidirectional": true,
+          "sourceGroupIds": [
+            "fixtureid00000000005"
+          ],
+          "destinationGroupIds": [
+            "fixtureid00000000008"
+          ]
+        }
+      ],
+      "groups": [
+        {
+          "id": "fixtureid00000000007",
+          "peerIndexes": [
+            0,
+            1
+          ]
+        },
+        {
+          "peerIndexes": [
+            0,
+            2,
+            1,
+            3
+          ],
+          "isAll": true
+        },
+        {
+          "id": "fixtureid00000000005",
+          "peerIndexes": [
+            0,
+            2,
+            1,
+            3
+          ]
+        },
+        {
+          "id": "fixtureid00000000006",
+          "peerIndexes": [
+            2,
+            1
+          ]
+        },
+        {
+          "id": "fixtureid00000000008",
+          "resources": [
+            {
+              "type": "domain",
+              "id": "fixtureid00000000033"
+            },
+            {
+              "type": "domain",
+              "id": "fixtureid00000000035"
+            },
+            {
+              "type": "subnet",
+              "id": "fixtureid00000000037"
+            }
+          ]
+        }
+      ],
+      "routes": [
+        {
+          "id": "fixtureid00000000023",
+          "netId": "exit-b",
+          "description": "exit-b",
+          "networkCidr": "0.0.0.0/0",
+          "peerIndexSet": true,
+          "peerIndex": 1,
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ],
+          "skipAutoApply": true
+        },
+        {
+          "id": "fixtureid00000000025",
+          "netId": "dom-app",
+          "description": "dom-app",
+          "networkCidr": "192.0.2.0/32",
+          "domains": [
+            "app.corp.example"
+          ],
+          "peerIndexSet": true,
+          "peerIndex": 2,
+          "networkType": 3,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000027",
+          "netId": "dom-internal",
+          "description": "dom-internal",
+          "networkCidr": "192.0.2.0/32",
+          "domains": [
+            "*.internal.example"
+          ],
+          "keepRoute": true,
+          "peerIndexSet": true,
+          "peerIndex": 1,
+          "networkType": 3,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000013",
+          "netId": "lab-lan",
+          "description": "lab-lan",
+          "networkCidr": "10.99.0.0/24",
+          "peerIndexSet": true,
+          "peerIndex": 2,
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000015",
+          "netId": "lab-v6",
+          "description": "lab-v6",
+          "networkCidr": "fd99:1::/48",
+          "peerIndexSet": true,
+          "peerIndex": 2,
+          "networkType": 2,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000017",
+          "netId": "lab-ha",
+          "description": "lab-ha",
+          "networkCidr": "10.88.0.0/16",
+          "peerGroupIds": [
+            "fixtureid00000000006"
+          ],
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000019",
+          "netId": "phone-lan",
+          "description": "phone-lan",
+          "networkCidr": "172.20.0.0/16",
+          "peerGroupIds": [
+            "fixtureid00000000007"
+          ],
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        },
+        {
+          "id": "fixtureid00000000021",
+          "netId": "exit-a",
+          "description": "exit-a",
+          "networkCidr": "0.0.0.0/0",
+          "peerIndexSet": true,
+          "peerIndex": 2,
+          "networkType": 1,
+          "masquerade": true,
+          "metric": 9999,
+          "enabled": true,
+          "groupIds": [
+            "fixtureid00000000005"
+          ]
+        }
+      ],
+      "nameserverGroups": [
+        {
+          "id": "fixtureid00000000028",
+          "nameservers": [
+            {
+              "IP": "10.99.0.53",
+              "NSType": "1",
+              "Port": "53"
+            }
+          ],
+          "groupIds": [
+            "fixtureid00000000005"
+          ],
+          "domains": [
+            "match.example.org",
+            "corp.test"
+          ],
+          "enabled": true
+        },
+        {
+          "id": "fixtureid00000000029",
+          "nameservers": [
+            {
+              "IP": "198.51.100.53",
+              "NSType": "1",
+              "Port": "53"
+            }
+          ],
+          "groupIds": [
+            "fixtureid00000000005"
+          ],
+          "primary": true,
+          "enabled": true
+        }
+      ],
+      "allDnsRecords": [
+        {
+          "Name": "laptop-offline.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.2.9"
+        },
+        {
+          "Name": "laptop-offline.netbird.selfhosted",
+          "Type": "28",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "fd00:1234:5678::209"
+        },
+        {
+          "Name": "phone.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.10.5"
+        },
+        {
+          "Name": "phone.netbird.selfhosted",
+          "Type": "28",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "fd00:1234:5678::a05"
+        },
+        {
+          "Name": "router-a.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.1.1"
+        },
+        {
+          "Name": "router-a.netbird.selfhosted",
+          "Type": "28",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "fd00:1234:5678::101"
+        },
+        {
+          "Name": "router-b.netbird.selfhosted",
+          "Type": "1",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "100.64.1.2"
+        },
+        {
+          "Name": "router-b.netbird.selfhosted",
+          "Type": "28",
+          "Class": "IN",
+          "TTL": "300",
+          "RData": "fd00:1234:5678::102"
+        }
+      ],
+      "accountZones": [
+        {
+          "Domain": "lab.example.",
+          "Records": [
+            {
+              "Name": "db.lab.example.",
+              "Type": "1",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "10.99.0.10"
+            },
+            {
+              "Name": "db.lab.example.",
+              "Type": "28",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "fd99:1::10"
+            },
+            {
+              "Name": "www.lab.example.",
+              "Type": "5",
+              "Class": "IN",
+              "TTL": "300",
+              "RData": "db.lab.example."
+            }
+          ],
+          "SearchDomainDisabled": true,
+          "NonAuthoritative": true
+        }
+      ],
+      "networkResources": [
+        {
+          "id": "fixtureid00000000033",
+          "networkSeq": "fixtureid00000000030",
+          "name": "wiki",
+          "type": "domain",
+          "domainValue": "wiki.corp.example",
+          "enabled": true
+        },
+        {
+          "id": "fixtureid00000000035",
+          "networkSeq": "fixtureid00000000030",
+          "name": "services",
+          "type": "domain",
+          "domainValue": "*.svc.corp.example",
+          "enabled": true
+        },
+        {
+          "id": "fixtureid00000000037",
+          "networkSeq": "fixtureid00000000030",
+          "name": "subnet",
+          "type": "subnet",
+          "prefixCidr": "10.77.0.0/24",
+          "enabled": true
+        }
+      ],
+      "routersMap": {
+        "fixtureid00000000030": {
+          "entries": [
+            {
+              "id": "fixtureid00000000031",
+              "peerIndex": 2,
+              "peerIndexSet": true,
+              "masquerade": true,
+              "metric": 9999,
+              "enabled": true
+            }
+          ]
+        }
+      },
+      "resourcePoliciesMap": {
+        "fixtureid00000000033": {
+          "ids": [
+            "fixtureid00000000011"
+          ]
+        },
+        "fixtureid00000000035": {
+          "ids": [
+            "fixtureid00000000011"
+          ]
+        },
+        "fixtureid00000000037": {
+          "ids": [
+            "fixtureid00000000011"
+          ]
+        }
+      },
+      "dnsForwarderPort": "22054",
+      "userIdClaim": "sub"
+    }
+  },
+  "Version": 1
+}
