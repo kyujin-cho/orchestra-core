@@ -60,8 +60,8 @@ func validateOptions(options option.NetBirdEndpointOptions) error {
 		}
 	}
 	switch {
-	case credentials == 0:
-		return E.New("missing credential: one of setup_key, jwt_token or private_key is required")
+	case credentials == 0 && !options.JWTFromPlatform:
+		return E.New("missing credential: one of setup_key, jwt_token or private_key is required, or jwt_from_platform")
 	case credentials > 1:
 		return E.New("only one of setup_key, jwt_token or private_key can be set")
 	}
