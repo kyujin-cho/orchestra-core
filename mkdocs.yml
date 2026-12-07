@@ -156,6 +156,7 @@ nav:
           - configuration/endpoint/index.md
           - WireGuard: configuration/endpoint/wireguard.md
           - Tailscale: configuration/endpoint/tailscale.md
+          - NetBird: configuration/endpoint/netbird.md
           - OpenConnect Client: configuration/endpoint/openconnect.md
           - OpenVPN Client: configuration/endpoint/openvpn-client.md
           - OpenVPN Server: configuration/endpoint/openvpn-server.md

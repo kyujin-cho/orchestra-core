@@ -46,6 +46,7 @@ const (
 	StartedService_SubscribeNetBirdStatus_FullMethodName         = "/daemon.StartedService/SubscribeNetBirdStatus"
 	StartedService_SetNetBirdExitNode_FullMethodName             = "/daemon.StartedService/SetNetBirdExitNode"
 	StartedService_NetBirdSubmitJWT_FullMethodName               = "/daemon.StartedService/NetBirdSubmitJWT"
+	StartedService_NetBirdSubmitSetupKey_FullMethodName          = "/daemon.StartedService/NetBirdSubmitSetupKey"
 	StartedService_NetBirdLogout_FullMethodName                  = "/daemon.StartedService/NetBirdLogout"
 	StartedService_SubscribeTaildropInbox_FullMethodName         = "/daemon.StartedService/SubscribeTaildropInbox"
 	StartedService_MarkTaildropInboxRead_FullMethodName          = "/daemon.StartedService/MarkTaildropInboxRead"
@@ -99,6 +100,7 @@ type StartedServiceClient interface {
 	SubscribeNetBirdStatus(ctx context.Context, in *emptypb.Empty, opts ...grpc.CallOption) (grpc.ServerStreamingClient[NetBirdStatusUpdate], error)
 	SetNetBirdExitNode(ctx context.Context, in *SetNetBirdExitNodeRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	NetBirdSubmitJWT(ctx context.Context, in *NetBirdSubmitJWTRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
+	NetBirdSubmitSetupKey(ctx context.Context, in *NetBirdSubmitSetupKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	NetBirdLogout(ctx context.Context, in *NetBirdLogoutRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	SubscribeTaildropInbox(ctx context.Context, in *SubscribeTaildropInboxRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[TaildropInbox], error)
 	MarkTaildropInboxRead(ctx context.Context, in *MarkTaildropInboxReadRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -546,6 +548,16 @@ func (c *startedServiceClient) NetBirdSubmitJWT(ctx context.Context, in *NetBird
 	return out, nil
 }
 
+func (c *startedServiceClient) NetBirdSubmitSetupKey(ctx context.Context, in *NetBirdSubmitSetupKeyRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(emptypb.Empty)
+	err := c.cc.Invoke(ctx, StartedService_NetBirdSubmitSetupKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *startedServiceClient) NetBirdLogout(ctx context.Context, in *NetBirdLogoutRequest, opts ...grpc.CallOption) (*emptypb.Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(emptypb.Empty)
@@ -801,6 +813,7 @@ type StartedServiceServer interface {
 	SubscribeNetBirdStatus(*emptypb.Empty, grpc.ServerStreamingServer[NetBirdStatusUpdate]) error
 	SetNetBirdExitNode(context.Context, *SetNetBirdExitNodeRequest) (*emptypb.Empty, error)
 	NetBirdSubmitJWT(context.Context, *NetBirdSubmitJWTRequest) (*emptypb.Empty, error)
+	NetBirdSubmitSetupKey(context.Context, *NetBirdSubmitSetupKeyRequest) (*emptypb.Empty, error)
 	NetBirdLogout(context.Context, *NetBirdLogoutRequest) (*emptypb.Empty, error)
 	SubscribeTaildropInbox(*SubscribeTaildropInboxRequest, grpc.ServerStreamingServer[TaildropInbox]) error
 	MarkTaildropInboxRead(context.Context, *MarkTaildropInboxReadRequest) (*emptypb.Empty, error)
@@ -949,6 +962,10 @@ func (UnimplementedStartedServiceServer) SetNetBirdExitNode(context.Context, *Se
 
 func (UnimplementedStartedServiceServer) NetBirdSubmitJWT(context.Context, *NetBirdSubmitJWTRequest) (*emptypb.Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method NetBirdSubmitJWT not implemented")
+}
+
+func (UnimplementedStartedServiceServer) NetBirdSubmitSetupKey(context.Context, *NetBirdSubmitSetupKeyRequest) (*emptypb.Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method NetBirdSubmitSetupKey not implemented")
 }
 
 func (UnimplementedStartedServiceServer) NetBirdLogout(context.Context, *NetBirdLogoutRequest) (*emptypb.Empty, error) {
@@ -1498,6 +1515,24 @@ func _StartedService_NetBirdSubmitJWT_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _StartedService_NetBirdSubmitSetupKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(NetBirdSubmitSetupKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(StartedServiceServer).NetBirdSubmitSetupKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: StartedService_NetBirdSubmitSetupKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(StartedServiceServer).NetBirdSubmitSetupKey(ctx, req.(*NetBirdSubmitSetupKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _StartedService_NetBirdLogout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(NetBirdLogoutRequest)
 	if err := dec(in); err != nil {
@@ -1800,6 +1835,10 @@ var StartedService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "NetBirdSubmitJWT",
 			Handler:    _StartedService_NetBirdSubmitJWT_Handler,
+		},
+		{
+			MethodName: "NetBirdSubmitSetupKey",
+			Handler:    _StartedService_NetBirdSubmitSetupKey_Handler,
 		},
 		{
 			MethodName: "NetBirdLogout",

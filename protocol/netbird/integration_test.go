@@ -16,6 +16,7 @@ package netbird_test
 // same replace as this module.
 //
 // TestIntegrationPreferredRoutes runs the harness with NBH_ROUTES.
+// TestIntegrationSSOLogin runs it with NBH_SSO (a fake OIDC provider).
 //
 // Run with:
 //

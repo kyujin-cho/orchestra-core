@@ -69,6 +69,14 @@ func (p *recordingPlatform) notifications() []*adapter.Notification {
 // gRPC client for it, as the app's command client would use it.
 func startDaemon(t *testing.T, content string) daemon.StartedServiceClient {
 	t.Helper()
+	client, _ := startStoppableDaemon(t, content)
+	return client
+}
+
+// startStoppableDaemon is startDaemon that also returns a function stopping
+// the daemon before the test ends; it may be called more than once.
+func startStoppableDaemon(t *testing.T, content string) (daemon.StartedServiceClient, func()) {
+	t.Helper()
 	startedService := daemon.NewStartedService(daemon.ServiceOptions{
 		Context:     include.Context(context.Background()),
 		LogMaxLines: 100,
@@ -84,13 +92,17 @@ func startDaemon(t *testing.T, content string) daemon.StartedServiceClient {
 		}),
 		grpc.WithTransportCredentials(insecure.NewCredentials()))
 	require.NoError(t, err)
-	t.Cleanup(func() {
-		_ = conn.Close()
-		server.Stop()
-		require.NoError(t, startedService.CloseService())
-		startedService.Close()
-	})
-	return daemon.NewStartedServiceClient(conn)
+	var stopOnce sync.Once
+	stop := func() {
+		stopOnce.Do(func() {
+			_ = conn.Close()
+			server.Stop()
+			require.NoError(t, startedService.CloseService())
+			startedService.Close()
+		})
+	}
+	t.Cleanup(stop)
+	return daemon.NewStartedServiceClient(conn), stop
 }
 
 // subscribeNetBirdStatus streams the status of the endpoint tag.

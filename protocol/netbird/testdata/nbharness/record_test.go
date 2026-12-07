@@ -242,7 +242,7 @@ func newRecorder(t *testing.T, storeSQL string) *recorder {
 	require.NoError(t, err)
 	mgmtAddr := reserve.Addr().String()
 	require.NoError(t, reserve.Close())
-	accounts, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
+	accounts, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL, 0)
 	return &recorder{t: t, accounts: accounts, permissions: permissionsManager, mgmtAddr: mgmtAddr}
 }
 

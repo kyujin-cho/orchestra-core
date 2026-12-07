@@ -28,6 +28,12 @@ type NetBirdEndpoint interface {
 	// needs a login it restarts the client with the JWT. The outcome of a
 	// restart is reported through the status.
 	TriggerReauth(ctx context.Context, jwtToken string) error
+	// SubmitSetupKey registers the peer with a setup key from the app. Only
+	// an endpoint that needs a login takes one: it restarts the client with
+	// the setup key, which registers the WireGuard key persisted in the
+	// config file, so the setup key is not needed again. The outcome is
+	// reported through the status.
+	SubmitSetupKey(ctx context.Context, setupKey string) error
 	// Logout stops the client, deregisters the peer from management and
 	// leaves the endpoint waiting for a new login.
 	Logout(ctx context.Context) error

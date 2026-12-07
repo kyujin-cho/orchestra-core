@@ -41,6 +41,7 @@ service StartedService {
   rpc SubscribeNetBirdStatus(google.protobuf.Empty) returns (stream NetBirdStatusUpdate) {}
   rpc SetNetBirdExitNode(SetNetBirdExitNodeRequest) returns (google.protobuf.Empty) {}
   rpc NetBirdSubmitJWT(NetBirdSubmitJWTRequest) returns (google.protobuf.Empty) {}
+  rpc NetBirdSubmitSetupKey(NetBirdSubmitSetupKeyRequest) returns (google.protobuf.Empty) {}
   rpc NetBirdLogout(NetBirdLogoutRequest) returns (google.protobuf.Empty) {}
   rpc SubscribeTaildropInbox(SubscribeTaildropInboxRequest) returns (stream TaildropInbox) {}
   rpc MarkTaildropInboxRead(MarkTaildropInboxReadRequest) returns (google.protobuf.Empty) {}
@@ -387,6 +388,11 @@ message SetNetBirdExitNodeRequest {
 message NetBirdSubmitJWTRequest {
   string endpointTag = 1;
   string jwtToken = 2;
+}
+
+message NetBirdSubmitSetupKeyRequest {
+  string endpointTag = 1;
+  string setupKey = 2;
 }
 
 message NetBirdLogoutRequest {
