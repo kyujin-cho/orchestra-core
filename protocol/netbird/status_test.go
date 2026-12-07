@@ -337,6 +337,61 @@ func TestTriggerReauthBranches(t *testing.T) {
 	require.ErrorContains(t, endpoint.Logout(ctx), "not running")
 }
 
+func TestSubmitSetupKeyBranches(t *testing.T) {
+	endpoint := newStatusTestEndpoint(t, nil)
+	ctx := context.Background()
+
+	require.ErrorContains(t, endpoint.SubmitSetupKey(ctx, ""), "missing setup key")
+	for _, state := range []State{StateIdle, StateConnecting, StateConnected} {
+		endpoint.setState(state, nil)
+		require.ErrorContains(t, endpoint.SubmitSetupKey(ctx, "setup-key"), "a setup key can only be submitted when it needs a login")
+	}
+
+	// NeedsLogin before the endpoint ran: nothing to restart.
+	endpoint.setState(StateNeedsLogin, E.New("peer is not registered"))
+	require.ErrorContains(t, endpoint.SubmitSetupKey(ctx, "setup-key"), "not running")
+
+	// NeedsLogin after the run loop ended: a new client registers with the
+	// setup key and the persisted key, never with a configured JWT.
+	var created []embed.Options
+	endpoint.newClient = func(options embed.Options) (*embed.Client, error) {
+		created = append(created, options)
+		return embed.New(options)
+	}
+	endpoint.embedOptions.JWTToken = "configured-jwt"
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+	finished := make(chan struct{})
+	close(finished)
+	endpoint.lifecycleAccess.Lock()
+	endpoint.baseCtx = runCtx
+	endpoint.cancel = cancelRun
+	endpoint.loopDone = finished
+	endpoint.lifecycleAccess.Unlock()
+	require.NoError(t, endpoint.SubmitSetupKey(ctx, "submitted-setup-key"))
+	require.Len(t, created, 1)
+	require.Equal(t, "submitted-setup-key", created[0].SetupKey)
+	require.Empty(t, created[0].JWTToken)
+	require.Empty(t, created[0].PrivateKey)
+	require.Equal(t, endpoint.embedOptions.ConfigPath, created[0].ConfigPath)
+	state, lastErr := endpoint.State()
+	require.Equal(t, StateConnecting, state)
+	require.NoError(t, lastErr, "the previous login error is cleared")
+
+	// The restarted loop retries against the unreachable management; the
+	// endpoint is not waiting for a login any more.
+	require.ErrorContains(t, endpoint.SubmitSetupKey(ctx, "again"), "a setup key can only be submitted")
+
+	// A configured private_key cannot be combined with a setup key.
+	endpoint.embedOptions.PrivateKey = "configured"
+	endpoint.setState(StateNeedsLogin, nil)
+	require.ErrorContains(t, endpoint.SubmitSetupKey(ctx, "setup-key"), "a setup key login cannot replace the configured private_key")
+	endpoint.embedOptions.PrivateKey = ""
+
+	require.NoError(t, endpoint.close())
+	require.ErrorContains(t, endpoint.restartWithCredential(ctx, credential{setupKey: "setup-key"}), "not running")
+}
+
 // TestPersistedPrivateKey checks how a jwt_from_platform endpoint without a
 // credential finds its WireGuard key: the embedded client creates the config
 // file once, and later starts reuse its key.

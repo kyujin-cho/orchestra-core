@@ -24,12 +24,18 @@
 //	NBH_LOGIN_EXPIRATION  when set (a duration), the account's peer login
 //	                 expiration is enabled with it, so peers registered with
 //	                 a JWT get a session deadline that a JWT can extend
+//	NBH_SSO          when set, management advertises a fake OIDC provider
+//	                 (sso_test.go) for both the PKCE flow, redirecting to
+//	                 http://localhost:<port>/ on a free port, and the device
+//	                 flow; opening the device verification URL approves the
+//	                 grant
 //
-// Management accepts the JWT "nbh-valid-jwt" (testJWT) as the account's
-// regular user and rejects every other JWT, standing in for an identity
-// provider.
+// Management accepts the JWT "nbh-valid-jwt" (testJWT), and with NBH_SSO the
+// JWTs the fake OIDC provider issues, as the account's regular user and
+// rejects every other JWT, standing in for an identity provider.
 //
-// Output (stdout): "MGMT <url>" as soon as the port is known, then
+// Output (stdout): "MGMT <url>" as soon as the port is known, with NBH_SSO
+// "SSO <redirect-port>" right after it, then
 // "PEER <overlay-ip> <tcp-port> <udp-port>" when the echo peer is up, with
 // NBH_ROUTES "ROUTES <subnet> <subnet-netid> <exit-netid>" once the routes
 // exist, and with NBH_DNS "DNS <zone-name> <zone-ip> <match-name> <match-ip>
@@ -155,10 +161,19 @@ func TestServe(t *testing.T) {
 		require.NoError(t, reserve.Close())
 	}
 	fmt.Println("MGMT http://" + mgmtAddr)
+	redirectPort := 0
+	if os.Getenv("NBH_SSO") != "" {
+		ssoIdP = startFakeIdP(t)
+		reserve, err := net.Listen("tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		redirectPort = reserve.Addr().(*net.TCPAddr).Port
+		require.NoError(t, reserve.Close())
+		fmt.Println("SSO", redirectPort)
+	}
 	if delay > 0 {
 		time.Sleep(delay)
 	}
-	accountManager, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL)
+	accountManager, permissionsManager := startManagement(t, signalAddr, mgmtAddr, storeSQL, redirectPort)
 	fmt.Fprintln(os.Stderr, "harness: management listening on", mgmtAddr)
 	if withDNS {
 		// Domain routes go through NetBird's DNS interceptor only with
@@ -422,7 +437,8 @@ func staticDNS(records map[string]string) dns.Handler {
 }
 
 // startManagement mirrors startManagementWithManager in client/embed/embed_test.go.
-func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string) (*mgmt.DefaultAccountManager, permissions.Manager) {
+// With NBH_SSO it advertises ssoIdP's flows, redirecting PKCE to redirectPort.
+func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQL string, redirectPort int) (*mgmt.DefaultAccountManager, permissions.Manager) {
 	t.Helper()
 	cfg := &config.Config{
 		Stuns:      []*config.Host{},
@@ -434,6 +450,9 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 		},
 		Signal:  &config.Host{Proto: "http", URI: signalAddr},
 		Datadir: t.TempDir(),
+	}
+	if ssoIdP != nil {
+		ssoIdP.configure(cfg, redirectPort)
 	}
 	lis, err := net.Listen("tcp", listenAddr)
 	require.NoError(t, err)
@@ -489,7 +508,7 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 	accountManager.SetServiceManager(services)
 	secretsManager, err := nbgrpc.NewTimeBasedAuthSecretsManager(updateManager, cfg.TURNConfig, cfg.Relay, settingsMockManager, groupsManager)
 	require.NoError(t, err)
-	mgmtServer, err := nbgrpc.NewServer(cfg, accountManager, settingsMockManager, jobManager, secretsManager, nil, testAuthManager(), &mgmt.MockIntegratedValidator{}, networkMapController, nil, nil)
+	mgmtServer, err := nbgrpc.NewServer(cfg, accountManager, settingsMockManager, jobManager, secretsManager, nil, testAuthManager(), passThroughFlowValidator{}, networkMapController, nil, nil)
 	require.NoError(t, err)
 	mgmtProto.RegisterManagementServiceServer(s, mgmtServer)
 	go func() { _ = s.Serve(lis) }()
@@ -498,11 +517,11 @@ func startManagement(t *testing.T, signalAddr string, listenAddr string, storeSQ
 }
 
 // testAuthManager stands in for the identity provider: it accepts testJWT
-// only.
+// and, with NBH_SSO, the JWTs ssoIdP issued.
 func testAuthManager() *mgmtauth.MockManager {
 	return &mgmtauth.MockManager{
 		ValidateAndParseTokenFunc: func(_ context.Context, value string) (nbauth.UserAuth, *jwt.Token, error) {
-			if value != testJWT {
+			if value != testJWT && !ssoIdP.accepts(value) {
 				return nbauth.UserAuth{}, nil, errors.New("not the harness JWT")
 			}
 			return nbauth.UserAuth{AccountId: testAccountID, UserId: testUserID}, nil, nil
