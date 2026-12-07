@@ -113,6 +113,20 @@ func (s *StartedService) NetBirdSubmitJWT(ctx context.Context, request *NetBirdS
 	return &emptypb.Empty{}, nil
 }
 
+// NetBirdSubmitSetupKey registers an endpoint that needs a login with a setup
+// key from the app. It is rejected once the endpoint is connected.
+func (s *StartedService) NetBirdSubmitSetupKey(ctx context.Context, request *NetBirdSubmitSetupKeyRequest) (*emptypb.Empty, error) {
+	endpoint, err := s.resolveNetBirdEndpoint(ctx, request.EndpointTag)
+	if err != nil {
+		return nil, err
+	}
+	err = endpoint.SubmitSetupKey(ctx, request.SetupKey)
+	if err != nil {
+		return nil, err
+	}
+	return &emptypb.Empty{}, nil
+}
+
 func (s *StartedService) NetBirdLogout(ctx context.Context, request *NetBirdLogoutRequest) (*emptypb.Empty, error) {
 	endpoint, err := s.resolveNetBirdEndpoint(ctx, request.EndpointTag)
 	if err != nil {

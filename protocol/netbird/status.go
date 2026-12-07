@@ -255,9 +255,46 @@ func (e *Endpoint) TriggerReauth(ctx context.Context, jwtToken string) error {
 	}
 }
 
+// SubmitSetupKey registers the peer with a setup key entered in the app
+// (decision D8, setup-key mode). Only a peer that needs a login takes one: the
+// embedded client is gone, so a new one is started with the setup key and the
+// WireGuard key in config_path, and the outcome shows in the status. Setup
+// keys register a peer once; later starts authenticate with the persisted
+// WireGuard key alone, so the setup key is never stored. A connected peer is
+// already registered and rejects it: log out first to register it again.
+func (e *Endpoint) SubmitSetupKey(ctx context.Context, setupKey string) error {
+	if setupKey == "" {
+		return E.New("missing setup key")
+	}
+	state, _ := e.State()
+	if state != StateNeedsLogin {
+		return E.New("netbird endpoint is ", string(state), ": a setup key can only be submitted when it needs a login")
+	}
+	return e.restartWithCredential(ctx, credential{setupKey: setupKey})
+}
+
+// credential is the one login credential a restarted client gets.
+type credential struct {
+	jwtToken string
+	setupKey string
+}
+
+func (c credential) kind() string {
+	if c.setupKey != "" {
+		return "setup key"
+	}
+	return "jwt"
+}
+
 // restartWithJWT replaces the stopped client with one that logs in with
 // jwtToken and starts it.
 func (e *Endpoint) restartWithJWT(ctx context.Context, jwtToken string) error {
+	return e.restartWithCredential(ctx, credential{jwtToken: jwtToken})
+}
+
+// restartWithCredential replaces the stopped client with one that logs in
+// with login and starts it.
+func (e *Endpoint) restartWithCredential(ctx context.Context, login credential) error {
 	e.lifecycleAccess.Lock()
 	defer e.lifecycleAccess.Unlock()
 	if e.closing.Load() || e.baseCtx == nil {
@@ -267,7 +304,7 @@ func (e *Endpoint) restartWithJWT(ctx context.Context, jwtToken string) error {
 		return E.New("netbird endpoint is ", string(state), ", not waiting for a login")
 	}
 	if e.embedOptions.PrivateKey != "" {
-		return E.New("a jwt login cannot replace the configured private_key")
+		return E.New("a ", login.kind(), " login cannot replace the configured private_key")
 	}
 	// The run loop ends right after it enters NeedsLogin.
 	timer := time.NewTimer(closeTimeout)
@@ -280,10 +317,10 @@ func (e *Endpoint) restartWithJWT(ctx context.Context, jwtToken string) error {
 		return ctx.Err()
 	}
 	options := e.embedOptions
-	// The embedded client takes exactly one credential: the JWT, with the
-	// WireGuard key from the config file.
-	options.SetupKey = ""
-	options.JWTToken = jwtToken
+	// The embedded client takes exactly one credential: the submitted one,
+	// with the WireGuard key from the config file.
+	options.SetupKey = login.setupKey
+	options.JWTToken = login.jwtToken
 	options.LogOutput = installLogHook()
 	client, err := e.newClient(options)
 	if err != nil {
@@ -292,7 +329,7 @@ func (e *Endpoint) restartWithJWT(ctx context.Context, jwtToken string) error {
 	e.client.Store(client)
 	e.reportNetwork(client, true)
 	e.setState(StateConnecting, nil)
-	e.logger.Info("netbird login submitted, restarting the client")
+	e.logger.Info("netbird ", login.kind(), " login submitted, restarting the client")
 	e.startLoopLocked(client)
 	return nil
 }

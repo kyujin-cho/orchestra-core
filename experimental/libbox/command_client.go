@@ -1179,6 +1179,25 @@ func (c *CommandClient) NetBirdSubmitJWT(endpointTag string, jwtToken string) er
 	return nil
 }
 
+// NetBirdSubmitSetupKey registers the netbird endpoint with a setup key the
+// user entered in the app. Only an endpoint that needs a login (NeedsLogin)
+// takes one; a connected endpoint rejects it. The registration registers the
+// WireGuard key persisted in the endpoint's config_path, so the setup key does
+// not need to be kept. It returns before the login completes: watch
+// SubscribeNetBirdStatus for the outcome.
+func (c *CommandClient) NetBirdSubmitSetupKey(endpointTag string, setupKey string) error {
+	_, err := callWithResult(c, func(ctx context.Context, client daemon.StartedServiceClient) (*emptypb.Empty, error) {
+		return client.NetBirdSubmitSetupKey(ctx, &daemon.NetBirdSubmitSetupKeyRequest{
+			EndpointTag: endpointTag,
+			SetupKey:    setupKey,
+		})
+	})
+	if err != nil {
+		return E.Cause(err, "netbird submit setup key")
+	}
+	return nil
+}
+
 func (c *CommandClient) NetBirdLogout(endpointTag string) error {
 	_, err := callWithResult(c, func(ctx context.Context, client daemon.StartedServiceClient) (*emptypb.Empty, error) {
 		return client.NetBirdLogout(ctx, &daemon.NetBirdLogoutRequest{

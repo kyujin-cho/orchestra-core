@@ -29,8 +29,8 @@ const (
 	// StateNeedsLogin: management rejected the login (invalid or used-up
 	// setup key, expired SSO session, no credential for an unregistered
 	// peer), or the user logged out. Retrying cannot help, so the endpoint
-	// stays here until a JWT is submitted (TriggerReauth) or it is restarted
-	// with a fresh credential.
+	// stays here until a JWT or a setup key is submitted (TriggerReauth,
+	// SubmitSetupKey) or it is restarted with a fresh credential.
 	StateNeedsLogin State = "NeedsLogin"
 )
 
