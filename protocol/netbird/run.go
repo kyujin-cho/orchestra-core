@@ -139,6 +139,7 @@ func (e *Endpoint) serve(ctx context.Context, client *embed.Client) (needsLogin 
 	e.setState(StateConnected, nil)
 	e.cancelLoginNotification()
 	e.logger.Info("netbird connected, address: ", localState.IP, ", name: ", localState.FQDN)
+	e.logLocalInterfaces("connected")
 	// The network map sync follows every status tick (sync.go); the DNS
 	// server reads the published snapshot. A new client starts from
 	// revision zero, so a restarted client always republishes its sets.

@@ -55,5 +55,6 @@ func (e *Endpoint) reportNetwork(client *embed.Client, initial bool) {
 	if previous != "" && previous != key {
 		e.logger.Debug("default interface changed to ", defaultInterface.Name, ", reconnecting netbird control connections")
 		client.NotifyNetworkChange()
+		e.logLocalInterfaces("default interface changed")
 	}
 }
