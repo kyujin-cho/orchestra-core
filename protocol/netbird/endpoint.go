@@ -134,6 +134,10 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	configPath = filemanager.BasePath(ctx, os.ExpandEnv(configPath))
 	configPath, _ = filepath.Abs(configPath)
 	platformInterface := service.FromContext[adapter.PlatformInterface](ctx)
+	err = checkPlatform(platformInterface)
+	if err != nil {
+		return nil, err
+	}
 	deviceName := options.DeviceName
 	if deviceName == "" && platformInterface != nil {
 		deviceName = platformInterface.TailscaleHostname()
@@ -145,6 +149,7 @@ func NewEndpoint(ctx context.Context, router adapter.Router, logger log.ContextL
 	if deviceName == "" {
 		deviceName = "sing-box"
 	}
+	options.OSName, options.OSVersion = platformOSInfo(options.OSName, options.OSVersion, platformInterface)
 	e := &Endpoint{
 		Adapter:                endpoint.NewAdapter(C.TypeNetBird, tag, []string{N.NetworkTCP, N.NetworkUDP}, nil),
 		ctx:                    ctx,

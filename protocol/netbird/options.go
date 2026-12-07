@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/option"
 	E "github.com/sagernet/sing/common/exceptions"
 
@@ -75,6 +76,35 @@ func validateOptions(options option.NetBirdEndpointOptions) error {
 		}
 	}
 	return nil
+}
+
+// checkPlatform refuses an Apple Network Extension started with
+// includeAllNetworks. The embedded client opens its management, signal, relay
+// and WireGuard sockets itself and relies on the system exempting the
+// provider's own sockets from the tunnel, which includeAllNetworks breaks
+// (FB16748087): the endpoint would never connect.
+func checkPlatform(platform adapter.PlatformInterface) error {
+	if platform != nil && platform.UnderNetworkExtension() && platform.NetworkExtensionIncludeAllNetworks() {
+		return E.New("netbird endpoint does not work with includeAllNetworks enabled: turn it off in the app's packet tunnel settings")
+	}
+	return nil
+}
+
+// platformOSInfo fills empty os_name and os_version from the platform, which
+// is the only source of them inside an iOS Network Extension. Values set in
+// the options win.
+func platformOSInfo(osName string, osVersion string, platform adapter.PlatformInterface) (string, string) {
+	info, loaded := platform.(adapter.PlatformOSInfo)
+	if !loaded {
+		return osName, osVersion
+	}
+	if osName == "" {
+		osName = info.OSName()
+	}
+	if osVersion == "" {
+		osVersion = info.OSVersion()
+	}
+	return osName, osVersion
 }
 
 // embedOptions maps the endpoint options onto embed.Options. StatePath is

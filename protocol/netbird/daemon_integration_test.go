@@ -27,13 +27,15 @@ import (
 )
 
 // recordingPlatform records the notifications the endpoint sends. Only the
-// notification methods are implemented.
+// notification methods and UnderNetworkExtension are implemented.
 type recordingPlatform struct {
 	adapter.PlatformInterface
 	access    sync.Mutex
 	sent      []*adapter.Notification
 	cancelled int
 }
+
+func (p *recordingPlatform) UnderNetworkExtension() bool { return false }
 
 func (p *recordingPlatform) UsePlatformNotification() bool { return true }
 

@@ -39,6 +39,8 @@ var (
 	sOOMMemoryLimit          int64
 	sPowerReportEnabled      bool
 	sPlatformMetadata        []byte
+	sOSName                  string
+	sOSVersion               string
 )
 
 func init() {
@@ -63,6 +65,12 @@ type SetupOptions struct {
 	OomMemoryLimit          int64
 	PowerReportEnabled      bool
 	PlatformMetadata        string
+	// OSName and OSVersion are the operating system name and version as the
+	// platform reports them (UIDevice systemName/systemVersion on iOS).
+	// Endpoints that report them, such as netbird, use them when their own
+	// options leave them empty.
+	OSName    string
+	OSVersion string
 }
 
 func applySetupOptions(options *SetupOptions) {
@@ -84,6 +92,8 @@ func applySetupOptions(options *SetupOptions) {
 	sCrashReportSource = options.CrashReportSource
 	sAppVersion = options.AppVersion
 	sAppMarketingVersion = options.AppMarketingVersion
+	sOSName = options.OSName
+	sOSVersion = options.OSVersion
 	ReloadSetupOptions(options)
 }
 

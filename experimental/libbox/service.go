@@ -23,7 +23,10 @@ import (
 	"github.com/sagernet/sing/common/logger"
 )
 
-var _ adapter.PlatformInterface = (*platformInterfaceWrapper)(nil)
+var (
+	_ adapter.PlatformInterface = (*platformInterfaceWrapper)(nil)
+	_ adapter.PlatformOSInfo    = (*platformInterfaceWrapper)(nil)
+)
 
 type platformInterfaceWrapper struct {
 	iif                    PlatformInterface
@@ -274,6 +277,14 @@ func (w *platformInterfaceWrapper) ReadSystemSSHHostKey() ([]byte, error) {
 
 func (w *platformInterfaceWrapper) TailscaleHostname() string {
 	return w.iif.TailscaleHostname()
+}
+
+func (w *platformInterfaceWrapper) OSName() string {
+	return sOSName
+}
+
+func (w *platformInterfaceWrapper) OSVersion() string {
+	return sOSVersion
 }
 
 func (w *platformInterfaceWrapper) UsePlatformBridge() bool {
